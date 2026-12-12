@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS notices (
  id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, body TEXT NOT NULL,
  active INTEGER NOT NULL DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
 `);
 
 const keyHex = process.env.BANK_ENCRYPTION_KEY || "";
@@ -99,6 +100,7 @@ function logLedger(userId,wallet,kind,amount,balance,note) {
   db.prepare("INSERT INTO ledger(user_id,wallet,kind,amount,balance_after,note) VALUES(?,?,?,?,?,?)")
     .run(userId,wallet,kind,amount,balance,note||"");
 }
+function moneyLabel(v) { return Number(v||0).toLocaleString("vi-VN")+" VNĐ"; }
 function asAmount(v) {
   const n=Number(v); if(!Number.isSafeInteger(n) || n<=0 || n>1000000000) throw new Error("Số tiền/điểm không hợp lệ.");
   return n;
@@ -171,6 +173,10 @@ app.get("/api/content",(req,res)=>{
     notices:db.prepare("SELECT * FROM notices WHERE active=1 ORDER BY id DESC").all()
   });
 });
+app.get("/api/deposit-info",requireAuth,(req,res)=>{
+  const get=k=>db.prepare("SELECT value FROM app_settings WHERE key=?").get(k)?.value||"";
+  res.json({bankName:get("deposit_bank_name"),accountName:get("deposit_account_name"),accountNumber:get("deposit_account_number"),transferNotePrefix:get("deposit_transfer_prefix")||"ONNIGHTT"});
+});
 app.get("/api/history",requireAuth,(req,res)=>{
   res.json({ledger:db.prepare("SELECT * FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id),
     requests:db.prepare("SELECT * FROM requests WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id),
@@ -200,6 +206,8 @@ app.post("/api/request",requireAuth,(req,res)=>{
     const kind=String(req.body.kind||"");
     const amount=asAmount(req.body.amount);
     if(!["deposit","withdraw"].includes(kind)) throw new Error("Loại yêu cầu không hợp lệ.");
+    if(kind==="deposit" && amount%1000!==0) throw new Error("Số tiền nạp phải là bội số của 1.000 VNĐ.");
+    if(kind==="deposit") { const configured=["deposit_bank_name","deposit_account_name","deposit_account_number"].every(k=>db.prepare("SELECT value FROM app_settings WHERE key=?").get(k)?.value); if(!configured) throw new Error("Admin chưa cấu hình tài khoản ngân hàng nhận nạp."); }
     if(kind==="withdraw" && !req.user.bank_cipher) throw new Error("Bạn cần liên kết ngân hàng trước khi yêu cầu rút.");
     if(kind==="withdraw" && req.user.money_balance<amount) throw new Error("Ví tiền không đủ.");
     const r=db.prepare("INSERT INTO requests(user_id,kind,amount,note) VALUES(?,?,?,?)")
@@ -241,8 +249,16 @@ app.get("/api/admin/overview",requireAdmin,(req,res)=>{
     invites:db.prepare("SELECT * FROM invites ORDER BY id DESC LIMIT 100").all(),
     votes:db.prepare("SELECT v.*,u.username FROM votes v JOIN users u ON u.id=v.user_id ORDER BY v.id DESC LIMIT 300").all(),
     posts:db.prepare("SELECT * FROM posts ORDER BY id DESC LIMIT 100").all(),
-    notices:db.prepare("SELECT * FROM notices ORDER BY id DESC LIMIT 100").all()
+    notices:db.prepare("SELECT * FROM notices ORDER BY id DESC LIMIT 100").all(),
+    depositInfo:(()=>{const get=k=>db.prepare("SELECT value FROM app_settings WHERE key=?").get(k)?.value||"";return {bankName:get("deposit_bank_name"),accountName:get("deposit_account_name"),accountNumber:get("deposit_account_number"),transferNotePrefix:get("deposit_transfer_prefix")||"ONNIGHTT"};})()
   });
+});
+app.post("/api/admin/deposit-info",requireAdmin,(req,res)=>{
+  const values={deposit_bank_name:req.body.bankName,deposit_account_name:req.body.accountName,deposit_account_number:req.body.accountNumber,deposit_transfer_prefix:req.body.transferPrefix||"ONNIGHTT"};
+  if(Object.values(values).some(v=>!String(v||"").trim())) return res.status(400).json({error:"Vui lòng nhập đủ ngân hàng, chủ tài khoản, số tài khoản và nội dung chuyển khoản."});
+  const save=db.prepare("INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+  Object.entries(values).forEach(([k,v])=>save.run(k,String(v).trim()));
+  res.json({ok:true});
 });
 app.post("/api/admin/invite",requireAdmin,(req,res)=>{
   const code=crypto.randomBytes(5).toString("hex").toUpperCase();
@@ -295,9 +311,10 @@ app.post("/api/admin/request/:id",requireAdmin,(req,res)=>{
       const u=db.prepare("SELECT * FROM users WHERE id=?").get(r.user_id);
       if(action==="reject") db.prepare("UPDATE requests SET status='rejected',admin_note=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").run(adminNote,id);
       else if(action==="approve" && r.kind==="deposit") {
-        const balance=u.points_balance+r.amount;
+        const points=r.amount/1000;
+        const balance=u.points_balance+points;
         db.prepare("UPDATE users SET points_balance=? WHERE id=?").run(balance,u.id);
-        logLedger(u.id,"points","deposit_approved",r.amount,balance,"Duyệt nạp điểm #"+id);
+        logLedger(u.id,"points","deposit_approved",points,balance,"Duyệt nạp "+moneyLabel(r.amount)+" (#"+id+")");
         db.prepare("UPDATE requests SET status='approved',admin_note=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").run(adminNote,id);
       } else if(action==="paid" && r.kind==="withdraw") {
         if(u.money_balance<r.amount) throw new Error("Ví tiền không đủ tại thời điểm xác nhận chuyển.");
