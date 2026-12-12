@@ -5,6 +5,7 @@ const Database = require("better-sqlite3");
 const bcrypt = require("bcryptjs");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
+const multer = require("multer");
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
@@ -89,6 +90,7 @@ function requireAuth(req,res,next) {
 }
 function requireAdmin(req,res,next) {
   const u=currentUser(req); if(!u || u.role!=="admin") return res.status(403).json({error:"Chỉ Admin được phép."});
+  if(u.locked || u.frozen) return res.status(403).json({error:"Tài khoản Admin đang bị khóa hoặc đóng băng."});
   req.user=u; next();
 }
 function logLedger(userId,wallet,kind,amount,balance,note) {
@@ -111,6 +113,9 @@ app.use(session({
 }));
 app.use("/api", rateLimit({windowMs:15*60*1000, limit:300, standardHeaders:true, legacyHeaders:false}));
 app.use(express.static(path.join(__dirname,"public")));
+const uploadDir=path.join(DATA_DIR,"uploads"); fs.mkdirSync(uploadDir,{recursive:true});
+app.use("/uploads",express.static(uploadDir));
+const upload=multer({storage:multer.diskStorage({destination:uploadDir,filename:(req,file,cb)=>cb(null,Date.now()+"-"+crypto.randomBytes(5).toString("hex")+path.extname(file.originalname).toLowerCase())}),limits:{fileSize:10*1024*1024},fileFilter:(req,file,cb)=>cb(null,/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm))$/.test(file.mimetype))});
 
 if(process.env.ADMIN_USERNAME && process.env.ADMIN_PASSWORD) {
   const exists=db.prepare("SELECT id FROM users WHERE role='admin' LIMIT 1").get();
@@ -212,6 +217,7 @@ app.get("/api/admin/overview",requireAdmin,(req,res)=>{
     requests:db.prepare("SELECT r.*,u.username FROM requests r JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 200").all(),
     reports:db.prepare("SELECT r.*,u.username FROM reports r LEFT JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 200").all(),
     invites:db.prepare("SELECT * FROM invites ORDER BY id DESC LIMIT 100").all(),
+    votes:db.prepare("SELECT v.*,u.username FROM votes v JOIN users u ON u.id=v.user_id ORDER BY v.id DESC LIMIT 300").all(),
     posts:db.prepare("SELECT * FROM posts ORDER BY id DESC LIMIT 100").all(),
     notices:db.prepare("SELECT * FROM notices ORDER BY id DESC LIMIT 100").all()
   });
@@ -220,6 +226,12 @@ app.post("/api/admin/invite",requireAdmin,(req,res)=>{
   const code=crypto.randomBytes(5).toString("hex").toUpperCase();
   db.prepare("INSERT INTO invites(code,created_by) VALUES(?,?)").run(code,req.user.id);
   res.json({ok:true,code});
+});
+app.post("/api/admin/user/:id/profile",requireAdmin,(req,res)=>{
+  const username=String(req.body.username||"").trim(), email=String(req.body.email||"").trim();
+  if(!/^[a-zA-Z0-9_]{3,24}$/.test(username)) return res.status(400).json({error:"Tên tài khoản 3–24 ký tự, chỉ gồm chữ, số và _."});
+  try { db.prepare("UPDATE users SET username=?,email=? WHERE id=?").run(username,email,Number(req.params.id)); res.json({ok:true}); }
+  catch(e){res.status(400).json({error:e.message.includes("UNIQUE")?"Tên tài khoản đã tồn tại.":e.message});}
 });
 app.post("/api/admin/user/:id/status",requireAdmin,(req,res)=>{
   const id=Number(req.params.id), locked=req.body.locked?1:0, frozen=req.body.frozen?1:0;
@@ -285,6 +297,14 @@ app.post("/api/admin/post",requireAdmin,(req,res)=>{
     .run(section,title,String(req.body.body||""),String(req.body.mediaUrl||""),String(req.body.mediaType||"image"),String(req.body.contactUrl||""));
   res.json({ok:true});
 });
+app.post("/api/admin/post/:id/update",requireAdmin,(req,res)=>{
+  const title=String(req.body.title||"").trim(); if(!title) return res.status(400).json({error:"Thiếu tiêu đề."});
+  db.prepare("UPDATE posts SET section=?,title=?,body=?,media_url=?,media_type=?,contact_url=? WHERE id=?").run(String(req.body.section||"home"),title,String(req.body.body||""),String(req.body.mediaUrl||""),String(req.body.mediaType||"image"),String(req.body.contactUrl||""),Number(req.params.id)); res.json({ok:true});
+});
+app.post("/api/admin/upload",requireAdmin,upload.single("file"),(req,res)=>{
+  if(!req.file) return res.status(400).json({error:"Chỉ nhận ảnh JPG/PNG/WEBP/GIF hoặc video MP4/WEBM, tối đa 10MB."});
+  res.json({ok:true,url:"/uploads/"+req.file.filename,mimeType:req.file.mimetype});
+});
 app.post("/api/admin/post/:id/delete",requireAdmin,(req,res)=>{db.prepare("DELETE FROM posts WHERE id=?").run(Number(req.params.id));res.json({ok:true});});
 app.post("/api/admin/notice",requireAdmin,(req,res)=>{
   const title=String(req.body.title||"").trim(), body=String(req.body.body||"").trim();
@@ -293,5 +313,6 @@ app.post("/api/admin/notice",requireAdmin,(req,res)=>{
 });
 app.post("/api/admin/notice/:id/delete",requireAdmin,(req,res)=>{db.prepare("DELETE FROM notices WHERE id=?").run(Number(req.params.id));res.json({ok:true});});
 
+app.get("/",(req,res)=>res.redirect("/login.html"));
 app.get("*",(req,res)=>res.sendFile(path.join(__dirname,"public","index.html")));
 app.listen(PORT,()=>console.log(`ONNIGHTT chạy tại cổng ${PORT}`));
