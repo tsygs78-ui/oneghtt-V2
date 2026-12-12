@@ -167,6 +167,7 @@ app.post("/api/logout",(req,res)=>req.session.destroy(()=>res.json({ok:true})));
 app.get("/api/content",(req,res)=>{
   res.json({
     posts:db.prepare("SELECT * FROM posts WHERE active=1 ORDER BY id DESC").all(),
+    supportContactUrl:process.env.SUPPORT_CONTACT_URL || "",
     notices:db.prepare("SELECT * FROM notices WHERE active=1 ORDER BY id DESC").all()
   });
 });
@@ -174,6 +175,15 @@ app.get("/api/history",requireAuth,(req,res)=>{
   res.json({ledger:db.prepare("SELECT * FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id),
     requests:db.prepare("SELECT * FROM requests WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id),
     votes:db.prepare("SELECT * FROM votes WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id)});
+});
+app.get("/api/bank",requireAuth,(req,res)=>{
+  try {
+    if(!req.user.bank_cipher) return res.json({linked:false});
+    const [bankName,accountName,accountNumber]=decryptBank(req.user).split(" | ");
+    const number=String(accountNumber||"");
+    const masked=number.length>4 ? number.slice(0,-4)+"****" : "****";
+    res.json({linked:true,bankName,accountName,maskedAccountNumber:masked});
+  } catch(e){res.status(400).json({error:e.message});}
 });
 app.post("/api/bank",requireAuth,(req,res)=>{
   try {
