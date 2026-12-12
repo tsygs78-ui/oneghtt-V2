@@ -25,3 +25,22 @@
 
 /* ONNIGHTT compact member/admin controls */
 .account-menu{gap:7px;margin-top:10px}.account-section{border-radius:12px}.account-section summary{min-height:62px;padding:9px 10px;grid-template-columns:30px minmax(0,1fr);column-gap:7px}.account-section summary>span{width:29px;height:29px;border-radius:9px;font-size:15px}.account-section summary b{font-size:11px}.account-section summary small{font-size:9px}.account-section-body{padding:10px 11px 12px}.account-hero{padding:12px;gap:9px}.account-avatar{width:46px;height:46px;border-radius:13px;font-size:23px}.account-balance{padding:9px 11px}.account-balance b{font-size:19px}.password-collapsible{margin-top:9px}.password-collapsible[open]{grid-column:1/-1}.password-collapsible .password-heading{margin-bottom:10px}.password-collapsible .password-icon{width:36px;height:36px;font-size:20px}.password-form{gap:8px}.password-form input{min-height:39px;padding:9px 10px;border-radius:9px}.password-form .btn{min-height:40px}.admin-password-panel{margin-top:12px;padding:0}.admin-password-panel .account-section-body{padding:12px}.member-password-edit{margin-top:10px;padding:9px;border:1px solid #244761;border-radius:10px;background:#071522}.member-password-edit summary{cursor:pointer;color:#70eaff;font-size:12px;font-weight:800}.member-password-edit form{display:grid;gap:8px;margin-top:10px}.member-password-edit label{display:block;font-size:11px;color:#c7dfed}.member-password-edit input{display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #28516b;border-radius:9px;background:#061321;color:#effaff;min-height:39px}.member-password-edit .btn{width:100%;min-height:38px}@media(max-width:650px){.account-menu{gap:6px}.account-section summary{min-height:59px;padding:8px 7px;grid-template-columns:26px minmax(0,1fr);column-gap:6px}.account-section summary>span{width:25px;height:25px;font-size:13px}.account-section summary b{font-size:10px}.account-section summary small{font-size:8px}.account-section-body{padding:9px}.admin-grid{gap:7px}.admin-link{padding:10px;min-height:64px}}
+
+/* Password actions are compact tiles aligned with their neighboring menu cards. */
+.password-collapsible{margin:0;min-width:0;}
+.password-collapsible[open]{grid-column:1/-1;}
+.admin-password-panel{padding:0;border:1px solid #244d69;background:linear-gradient(145deg,#10263a,#081522);box-shadow:0 7px 20px #0003;}
+.admin-password-panel summary{min-height:82px;padding:12px;grid-template-columns:34px minmax(0,1fr);column-gap:8px;}
+.admin-password-panel summary>span{width:34px;height:34px;flex:0 0 34px;border-radius:10px;font-size:18px;}
+.admin-password-panel summary b{font-size:12px;}
+.admin-password-panel summary small{font-size:10px;}
+.admin-password-panel[open]{grid-column:1/-1;}
+.admin-password-panel .account-section-body{padding:12px 14px 14px;}
+@media(max-width:650px){
+ .password-collapsible{margin:0;}
+ .admin-password-panel summary{min-height:64px;padding:10px 8px;grid-template-columns:29px minmax(0,1fr);column-gap:7px;}
+ .admin-password-panel summary>span{width:29px;height:29px;font-size:15px;}
+ .admin-password-panel summary b{font-size:10px;}
+ .admin-password-panel summary small{font-size:9px;}
+ .admin-password-panel .account-section-body{padding:10px;}
+}
