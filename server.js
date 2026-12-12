@@ -63,6 +63,11 @@ CREATE TABLE IF NOT EXISTS notices (
 );
 CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
 `);
+// Mở rộng mã giới thiệu theo số lượt sử dụng; tương thích database cũ.
+const inviteColumns = db.prepare("PRAGMA table_info(invites)").all().map(x=>x.name);
+if (!inviteColumns.includes("max_uses")) db.exec("ALTER TABLE invites ADD COLUMN max_uses INTEGER NOT NULL DEFAULT 1");
+if (!inviteColumns.includes("used_count")) db.exec("ALTER TABLE invites ADD COLUMN used_count INTEGER NOT NULL DEFAULT 0");
+db.exec("UPDATE invites SET used_count=1 WHERE used_by IS NOT NULL AND used_count=0");
 
 const keyHex = process.env.BANK_ENCRYPTION_KEY || "";
 function bankKey() {
@@ -140,11 +145,16 @@ app.post("/api/register",(req,res)=>{
     const code=String(req.body.inviteCode||"").trim().toUpperCase();
     if(!/^[a-zA-Z0-9_]{3,24}$/.test(username)) throw new Error("Tên đăng nhập 3–24 ký tự, chỉ gồm chữ, số và _.");
     if(password.length<5) throw new Error("Mật khẩu phải có ít nhất 5 ký tự (chữ hoặc số đều được).");
-    const invite=db.prepare("SELECT * FROM invites WHERE code=? AND used_by IS NULL").get(code);
-    if(!invite) throw new Error("Mã mời không hợp lệ hoặc đã sử dụng.");
-    const info=db.prepare("INSERT INTO users(username,email,password_hash) VALUES(?,?,?)")
-      .run(username,email,bcrypt.hashSync(password,12));
-    db.prepare("UPDATE invites SET used_by=?,used_at=CURRENT_TIMESTAMP WHERE id=?").run(info.lastInsertRowid,invite.id);
+    const createMember=db.transaction(()=>{
+      const invite=db.prepare("SELECT * FROM invites WHERE code=?").get(code);
+      if(!invite || Number(invite.used_count||0)>=Number(invite.max_uses||1)) throw new Error("Mã giới thiệu không hợp lệ hoặc đã hết lượt sử dụng.");
+      const info=db.prepare("INSERT INTO users(username,email,password_hash) VALUES(?,?,?)")
+        .run(username,email,bcrypt.hashSync(password,12));
+      db.prepare("UPDATE invites SET used_by=COALESCE(used_by,?),used_at=COALESCE(used_at,CURRENT_TIMESTAMP),used_count=used_count+1 WHERE id=? AND used_count<max_uses")
+        .run(info.lastInsertRowid,invite.id);
+      return info;
+    });
+    const info=createMember();
     req.session.userId=info.lastInsertRowid;
     req.session.save(err=>{
       if(err) return res.status(500).json({error:"Không lưu được phiên đăng nhập. Vui lòng thử lại."});
@@ -273,9 +283,24 @@ app.post("/api/admin/deposit-info",requireAdmin,(req,res)=>{
   res.json({ok:true});
 });
 app.post("/api/admin/invite",requireAdmin,(req,res)=>{
-  const code=crypto.randomBytes(5).toString("hex").toUpperCase();
-  db.prepare("INSERT INTO invites(code,created_by) VALUES(?,?)").run(code,req.user.id);
-  res.json({ok:true,code});
+  const requested=String(req.body.code||"").trim().toUpperCase();
+  const code=requested || crypto.randomBytes(5).toString("hex").toUpperCase();
+  const maxUses=Number(req.body.maxUses??1);
+  if(!/^[A-Z0-9_-]{3,24}$/.test(code)) return res.status(400).json({error:"Mã giới thiệu phải dài 3–24 ký tự, chỉ gồm chữ không dấu, số, _ hoặc -."});
+  if(!Number.isSafeInteger(maxUses)||maxUses<1||maxUses>1000000) return res.status(400).json({error:"Số lượt sử dụng phải từ 1 đến 1.000.000."});
+  try {
+    db.prepare("INSERT INTO invites(code,created_by,max_uses,used_count) VALUES(?,?,?,0)").run(code,req.user.id,maxUses);
+    res.json({ok:true,code,maxUses});
+  } catch(e) { res.status(400).json({error:e.message.includes("UNIQUE")?"Mã giới thiệu này đã tồn tại. Hãy chọn mã khác.":"Không tạo được mã giới thiệu."}); }
+});
+app.patch("/api/admin/invite/:id",requireAdmin,(req,res)=>{
+  const id=Number(req.params.id), maxUses=Number(req.body.maxUses);
+  if(!Number.isSafeInteger(id)||id<1||!Number.isSafeInteger(maxUses)||maxUses<1||maxUses>1000000) return res.status(400).json({error:"Số lượt sử dụng phải từ 1 đến 1.000.000."});
+  const invite=db.prepare("SELECT * FROM invites WHERE id=?").get(id);
+  if(!invite) return res.status(404).json({error:"Không tìm thấy mã giới thiệu."});
+  if(maxUses<Number(invite.used_count||0)) return res.status(400).json({error:`Mã này đã dùng ${invite.used_count} lượt, không thể đặt giới hạn thấp hơn.`});
+  db.prepare("UPDATE invites SET max_uses=? WHERE id=?").run(maxUses,id);
+  res.json({ok:true,maxUses});
 });
 app.post("/api/admin/user/:id/profile",requireAdmin,(req,res)=>{
   const username=String(req.body.username||"").trim(), email=String(req.body.email||"").trim();
