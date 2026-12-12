@@ -44,3 +44,14 @@
  .admin-password-panel summary small{font-size:9px;}
  .admin-password-panel .account-section-body{padding:10px;}
 }
+/* VOTE 4 - số ngẫu nhiên dùng điểm chơi thử, không quy đổi */
+.number-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:16px 0}
+.number-chip{min-height:58px;border:1px solid #24506e;border-radius:13px;background:linear-gradient(145deg,#10283d,#091522);color:var(--text);font-size:22px;font-weight:900;cursor:pointer;transition:.15s}
+.number-chip.active{border-color:var(--cyan);background:linear-gradient(145deg,#07516a,#10283d);box-shadow:0 0 0 2px #19d5e855,0 0 18px #19d5e833;color:#fff}
+.number-chip:disabled{opacity:.55;cursor:not-allowed}
+.demo-balance{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid #1c6572;background:#08252c;border-radius:14px;margin:14px 0}
+.demo-balance b{color:var(--cyan);font-size:20px}
+.number-result{margin:14px 0;padding:18px;text-align:center;border:1px solid var(--line);border-radius:16px;background:#071522}
+.number-result strong{display:block;font-size:48px;line-height:1.2;color:var(--cyan)}
+.number-history{display:grid;gap:8px;margin-top:12px}.number-history .item{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+@media(max-width:520px){.number-grid{gap:7px}.number-chip{min-height:54px;font-size:20px;border-radius:11px}.demo-balance{padding:12px}}
