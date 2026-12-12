@@ -11,6 +11,8 @@ const fs = require("fs");
 const path = require("path");
 
 const app = express();
+// Render chạy sau reverse proxy: cần tin cậy proxy để cookie secure hoạt động đúng.
+app.set("trust proxy", 1);
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -142,14 +144,21 @@ app.post("/api/register",(req,res)=>{
       .run(username,email,bcrypt.hashSync(password,12));
     db.prepare("UPDATE invites SET used_by=?,used_at=CURRENT_TIMESTAMP WHERE id=?").run(info.lastInsertRowid,invite.id);
     req.session.userId=info.lastInsertRowid;
-    res.json({ok:true,user:safeUser(currentUser(req))});
+    req.session.save(err=>{
+      if(err) return res.status(500).json({error:"Không lưu được phiên đăng nhập. Vui lòng thử lại."});
+      res.json({ok:true,user:safeUser(currentUser(req))});
+    });
   } catch(e) { res.status(400).json({error:e.message.includes("UNIQUE")?"Tên đăng nhập đã tồn tại.":e.message}); }
 });
 app.post("/api/login",(req,res)=>{
   const u=db.prepare("SELECT * FROM users WHERE username=?").get(String(req.body.username||"").trim());
   if(!u || !bcrypt.compareSync(String(req.body.password||""),u.password_hash)) return res.status(401).json({error:"Sai tên đăng nhập hoặc mật khẩu."});
   if(u.locked || u.frozen) return res.status(403).json({error:"Tài khoản đang bị khóa hoặc đóng băng."});
-  req.session.userId=u.id; res.json({ok:true,user:safeUser(u)});
+  req.session.userId=u.id;
+  req.session.save(err=>{
+    if(err) return res.status(500).json({error:"Không lưu được phiên đăng nhập. Vui lòng thử lại."});
+    res.json({ok:true,user:safeUser(u)});
+  });
 });
 app.post("/api/logout",(req,res)=>req.session.destroy(()=>res.json({ok:true})));
 
