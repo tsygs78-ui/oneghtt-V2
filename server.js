@@ -170,6 +170,7 @@ app.get("/api/content",(req,res)=>{
   res.json({
     posts:db.prepare("SELECT * FROM posts WHERE active=1 ORDER BY id DESC").all(),
     supportContactUrl:process.env.SUPPORT_CONTACT_URL || "",
+    cityConfig:(()=>{const get=k=>db.prepare("SELECT value FROM app_settings WHERE key=?").get(k)?.value||"";let featured=[];try{featured=JSON.parse(get("city_featured_members")||"[]")}catch{};const members=featured.map(x=>{const u=db.prepare("SELECT id,username FROM users WHERE id=? AND locked=0 AND frozen=0").get(Number(x.userId));return u?{id:u.id,username:u.username,displayName:String(x.displayName||u.username),avatarUrl:String(x.avatarUrl||"")}:null}).filter(Boolean);return {gatherUrl:get("city_gather_url"),supportUrl:get("city_support_url")||process.env.SUPPORT_CONTACT_URL||"",featuredMembers:members};})(),
     notices:db.prepare("SELECT * FROM notices WHERE active=1 ORDER BY id DESC").all()
   });
 });
@@ -250,8 +251,18 @@ app.get("/api/admin/overview",requireAdmin,(req,res)=>{
     votes:db.prepare("SELECT v.*,u.username FROM votes v JOIN users u ON u.id=v.user_id ORDER BY v.id DESC LIMIT 300").all(),
     posts:db.prepare("SELECT * FROM posts ORDER BY id DESC LIMIT 100").all(),
     notices:db.prepare("SELECT * FROM notices ORDER BY id DESC LIMIT 100").all(),
-    depositInfo:(()=>{const get=k=>db.prepare("SELECT value FROM app_settings WHERE key=?").get(k)?.value||"";return {bankName:get("deposit_bank_name"),accountName:get("deposit_account_name"),accountNumber:get("deposit_account_number"),transferNotePrefix:get("deposit_transfer_prefix")||"ONNIGHTT"};})()
+    depositInfo:(()=>{const get=k=>db.prepare("SELECT value FROM app_settings WHERE key=?").get(k)?.value||"";return {bankName:get("deposit_bank_name"),accountName:get("deposit_account_name"),accountNumber:get("deposit_account_number"),transferNotePrefix:get("deposit_transfer_prefix")||"ONNIGHTT"};})(),
+    cityConfig:(()=>{const get=k=>db.prepare("SELECT value FROM app_settings WHERE key=?").get(k)?.value||"";let featured=[];try{featured=JSON.parse(get("city_featured_members")||"[]")}catch{};return {gatherUrl:get("city_gather_url"),supportUrl:get("city_support_url")||process.env.SUPPORT_CONTACT_URL||"",featuredMembers:featured};})()
   });
+});
+app.post("/api/admin/city-settings",requireAdmin,(req,res)=>{
+  const validUrl=v=>{const x=String(v||"").trim();if(!x)return "";try{const u=new URL(x);return ["http:","https:"].includes(u.protocol)?x:""}catch{return ""}};
+  const gatherUrl=validUrl(req.body.gatherUrl),supportUrl=validUrl(req.body.supportUrl);
+  if((req.body.gatherUrl&&!gatherUrl)||(req.body.supportUrl&&!supportUrl))return res.status(400).json({error:"Liên kết phải bắt đầu bằng http:// hoặc https://"});
+  const featured=Array.isArray(req.body.featuredMembers)?req.body.featuredMembers.slice(0,12).map(x=>({userId:Number(x.userId),displayName:String(x.displayName||"").trim().slice(0,60),avatarUrl:validUrl(x.avatarUrl)})).filter(x=>Number.isInteger(x.userId)&&x.userId>0):[];
+  for(const x of featured){if(!db.prepare("SELECT id FROM users WHERE id=?").get(x.userId))return res.status(400).json({error:"Có thành viên được chọn không tồn tại."});if(x.avatarUrl===undefined)return res.status(400).json({error:"Liên kết ảnh đại diện không hợp lệ."});}
+  const save=db.prepare("INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+  save.run("city_gather_url",gatherUrl);save.run("city_support_url",supportUrl);save.run("city_featured_members",JSON.stringify(featured));res.json({ok:true});
 });
 app.post("/api/admin/deposit-info",requireAdmin,(req,res)=>{
   const values={deposit_bank_name:req.body.bankName,deposit_account_name:req.body.accountName,deposit_account_number:req.body.accountNumber,deposit_transfer_prefix:req.body.transferPrefix||"ONNIGHTT"};
