@@ -224,6 +224,7 @@ app.get("/api/admin/overview",requireAdmin,(req,res)=>{
   res.json({
     users:db.prepare("SELECT id,username,email,role,money_balance,points_balance,locked,frozen,created_at FROM users ORDER BY id DESC").all(),
     requests:db.prepare("SELECT r.*,u.username FROM requests r JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 200").all(),
+    depositSummary:(()=>{const r=db.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) AS pending, SUM(amount) AS totalAmount, SUM(CASE WHEN status='pending' THEN amount ELSE 0 END) AS pendingAmount, SUM(CASE WHEN status='approved' THEN amount ELSE 0 END) AS approvedAmount FROM requests WHERE kind='deposit'").get();return {total:r.total||0,totalAmount:r.totalAmount||0,pending:r.pending||0,pendingAmount:r.pendingAmount||0,approvedAmount:r.approvedAmount||0};})(),
     reports:db.prepare("SELECT r.*,u.username FROM reports r LEFT JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 200").all(),
     invites:db.prepare("SELECT * FROM invites ORDER BY id DESC LIMIT 100").all(),
     votes:db.prepare("SELECT v.*,u.username FROM votes v JOIN users u ON u.id=v.user_id ORDER BY v.id DESC LIMIT 300").all(),
