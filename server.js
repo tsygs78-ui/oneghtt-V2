@@ -188,6 +188,19 @@ app.post("/api/change-password",requireAuth,(req,res)=>{
     res.json({ok:true});
   } catch(e){res.status(400).json({error:e.message});}
 });
+app.post("/api/admin/user/:id/password",requireAdmin,(req,res)=>{
+  try {
+    const id=Number(req.params.id), next=String(req.body.newPassword||""), confirm=String(req.body.confirmPassword||"");
+    if(!Number.isSafeInteger(id)||id<1) throw new Error("Thành viên không hợp lệ.");
+    if(next.length<5) throw new Error("Mật khẩu mới phải có ít nhất 5 ký tự.");
+    if(next.length>128) throw new Error("Mật khẩu mới quá dài.");
+    if(next!==confirm) throw new Error("Mật khẩu xác nhận không khớp.");
+    const target=db.prepare("SELECT id,role FROM users WHERE id=?").get(id);
+    if(!target || target.role!=="member") throw new Error("Chỉ có thể đổi mật khẩu cho tài khoản thành viên.");
+    db.prepare("UPDATE users SET password_hash=? WHERE id=?").run(bcrypt.hashSync(next,12),id);
+    res.json({ok:true});
+  } catch(e){res.status(400).json({error:e.message});}
+});
 app.post("/api/logout",(req,res)=>req.session.destroy(()=>res.json({ok:true})));
 
 app.get("/api/content",(req,res)=>{
