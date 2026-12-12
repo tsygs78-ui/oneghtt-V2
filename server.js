@@ -174,6 +174,20 @@ app.post("/api/login",(req,res)=>{
     res.json({ok:true,user:safeUser(u)});
   });
 });
+app.post("/api/change-password",requireAuth,(req,res)=>{
+  try {
+    const current=String(req.body.currentPassword||"");
+    const next=String(req.body.newPassword||"");
+    const confirm=String(req.body.confirmPassword||"");
+    if(!bcrypt.compareSync(current,req.user.password_hash)) throw new Error("Mật khẩu hiện tại không chính xác.");
+    if(next.length<5) throw new Error("Mật khẩu mới phải có ít nhất 5 ký tự.");
+    if(next.length>128) throw new Error("Mật khẩu mới quá dài.");
+    if(next!==confirm) throw new Error("Mật khẩu xác nhận không khớp.");
+    if(next===current) throw new Error("Mật khẩu mới phải khác mật khẩu hiện tại.");
+    db.prepare("UPDATE users SET password_hash=? WHERE id=?").run(bcrypt.hashSync(next,12),req.user.id);
+    res.json({ok:true});
+  } catch(e){res.status(400).json({error:e.message});}
+});
 app.post("/api/logout",(req,res)=>req.session.destroy(()=>res.json({ok:true})));
 
 app.get("/api/content",(req,res)=>{
