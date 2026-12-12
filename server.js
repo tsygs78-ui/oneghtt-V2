@@ -207,6 +207,7 @@ app.post("/api/request",requireAuth,(req,res)=>{
     const kind=String(req.body.kind||"");
     const amount=asAmount(req.body.amount);
     if(!["deposit","withdraw"].includes(kind)) throw new Error("Loại yêu cầu không hợp lệ.");
+    if(amount<100000) throw new Error("Số tiền nạp/rút tối thiểu là 100.000 VNĐ (100 điểm).");
     if(kind==="deposit" && amount%1000!==0) throw new Error("Số tiền nạp phải là bội số của 1.000 VNĐ.");
     if(kind==="deposit") { const configured=["deposit_bank_name","deposit_account_name","deposit_account_number"].every(k=>db.prepare("SELECT value FROM app_settings WHERE key=?").get(k)?.value); if(!configured) throw new Error("Admin chưa cấu hình tài khoản ngân hàng nhận nạp."); }
     if(kind==="withdraw" && !req.user.bank_cipher) throw new Error("Bạn cần liên kết ngân hàng trước khi yêu cầu rút.");
