@@ -1,0 +1,72 @@
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+let me=null, selectedGroup=0, selectedChoice="", adminData=null, currentPage="home";
+const pageIds=["home","vote","cities","cinema","account","admin"];
+function showPage(id){if(id==="admin"&&(!me||me.role!=="admin")){id="account";}currentPage=id;pageIds.forEach(k=>{const el=document.getElementById(k);if(el)el.classList.toggle("page-hidden",k!==id);});document.querySelectorAll("#bottomNav a").forEach(a=>a.classList.toggle("active",a.dataset.page===id));if(id==="admin"&&me?.role==="admin")loadAdmin().catch(e=>toast(e.message));window.scrollTo({top:0,behavior:"smooth"});}
+const money=n=>Number(n||0).toLocaleString("vi-VN")+" VNĐ";
+const points=n=>Number(n||0).toLocaleString("vi-VN")+" điểm";
+function toast(t){const el=$("#toast");el.textContent=t;el.style.display="block";clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.style.display="none",3200)}
+async function api(url,method="GET",data){const r=await fetch(url,{method,headers:data?{"Content-Type":"application/json"}:{},body:data?JSON.stringify(data):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Có lỗi xảy ra.");return j}
+function formData(form){return Object.fromEntries(new FormData(form).entries())}
+function renderMe(){
+ $("#authArea").hidden=!!me;
+ $("#bottomNav").style.display=me?"grid":"none";
+ if(!me){showPage("account");}else if(currentPage==="account"||currentPage==="admin"){showPage("home");}$("#memberArea").hidden=!me;$("#admin").hidden=!(me&&me.role==="admin");
+ if(!me)return;
+ $("#memberName").textContent="Xin chào, "+me.username;
+ const adminBtn=document.getElementById("adminAccess");if(adminBtn)adminBtn.hidden=me.role!=="admin";$("#moneyBalance").textContent=money(me.money_balance);$("#pointsBalance").textContent=points(me.points_balance);
+ $("#availablePoints").textContent=points(me.points_balance);
+ $("#bankForm").querySelectorAll("input,button").forEach(x=>x.disabled=me.has_bank);
+ if(me.has_bank) $("#bankForm").querySelector("h3").textContent="Ngân hàng đã liên kết";
+}
+async function refreshMe(){const j=await api("/api/me");me=j.user;renderMe();if(me){await loadHistory();if(me.role==="admin")await loadAdmin();if(!me)showPage("account");}}
+async function loadHistory(){const j=await api("/api/history");let rows=[];
+for(const x of j.ledger)rows.push(`<tr><td>${x.created_at}</td><td>${x.wallet}</td><td>${x.kind}</td><td>${Number(x.amount).toLocaleString("vi-VN")}</td><td>${Number(x.balance_after).toLocaleString("vi-VN")}</td><td>${esc(x.note||"")}</td></tr>`);
+for(const x of j.votes)rows.push(`<tr><td>${x.created_at}</td><td>Vote</td><td>Nhóm ${x.vote_group} · ${x.choice}</td><td>-${Number(x.points_spent).toLocaleString("vi-VN")}</td><td>—</td><td>Vote</td></tr>`);
+$("#historyArea").innerHTML=rows.length?`<table><thead><tr><th>Thời gian</th><th>Ví</th><th>Loại</th><th>Biến động</th><th>Số dư sau</th><th>Ghi chú</th></tr></thead><tbody>${rows.join("")}</tbody></table>`:"Chưa có giao dịch.";
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function loadContent(){const j=await api("/api/content");
+$("#cityPosts").innerHTML=j.posts.filter(p=>p.section==="city").map(postHtml).join("")||"<p class='muted'>Chưa có bài viết tỉnh thành.</p>";
+$("#cinemaPosts").innerHTML=j.posts.filter(p=>p.section==="cinema").map(postHtml).join("")||"<p class='muted'>Chưa có nội dung phim.</p>";
+const intro=j.posts.filter(p=>p.section==="home").map(postHtml).join("");
+if(intro) $(".video").innerHTML=intro;
+const notices=j.notices.map(n=>`<div class="post-card"><b>${esc(n.title)}</b><p>${esc(n.body)}</p></div>`).join("");
+let noticeBox=$("#noticeList"); if(!noticeBox){noticeBox=document.createElement("div");noticeBox.id="noticeList";noticeBox.className="grid two";$("#home").appendChild(noticeBox);} noticeBox.innerHTML=notices;
+}
+function postHtml(p){let media="";if(p.media_url){media=p.media_type==="video"?`<video controls src="${esc(p.media_url)}"></video>`:`<img src="${esc(p.media_url)}" alt="">`;}
+return `<article class="post-card">${media}<h3>${esc(p.title)}</h3><p>${esc(p.body||"")}</p>${p.contact_url?`<a target="_blank" rel="noopener" href="${esc(p.contact_url)}">Liên hệ ngay ↗</a>`:""}</article>`}
+$("#bottomNav").querySelectorAll("a[data-page]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();showPage(a.dataset.page);}));
+$("#loginForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/login","POST",formData(e.target));e.target.reset();await refreshMe();showPage("home");toast("Đăng nhập thành công.");}catch(x){toast(x.message)}};
+$("#registerForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/register","POST",formData(e.target));e.target.reset();await refreshMe();toast("Đăng ký thành công.");}catch(x){toast(x.message)}};
+$("#logoutBtn").onclick=async()=>{await api("/api/logout","POST",{});me=null;renderMe();showPage("account");toast("Đã đăng xuất.");};
+$$(".vote-open").forEach(b=>b.onclick=()=>{selectedGroup=Number(b.dataset.group);selectedChoice="";$("#selectedGroup").textContent="Nhóm "+selectedGroup;$("#selectedChoice").textContent="Chưa chọn";$$(".choices button").forEach(x=>x.classList.remove("selected"));$("#vote").scrollIntoView({behavior:"smooth"});});
+$$(".choices button").forEach(b=>b.onclick=()=>{const card=b.closest(".vote-card");card.querySelectorAll("button[data-choice]").forEach(x=>x.classList.remove("selected"));b.classList.add("selected");selectedChoice=b.dataset.choice;const group=card.querySelector(".vote-open").dataset.group;selectedGroup=Number(group);$("#selectedGroup").textContent="Nhóm "+group;$("#selectedChoice").textContent=selectedChoice;});
+$("#voteAmount").oninput=()=>{$("#totalPoints").textContent=points(Number($("#voteAmount").value||0));$("#addedPoints").textContent="0 lượt";};
+$("#confirmVote").onclick=async()=>{try{if(!me)throw Error("Vui lòng đăng nhập.");if(!selectedGroup||!selectedChoice)throw Error("Hãy chọn nhóm Vote và một lựa chọn.");const amount=Number($("#voteAmount").value);if(!Number.isSafeInteger(amount)||amount<1000)throw Error("Nhập số tiền từ 1.000 VNĐ trở lên.");const j=await api("/api/vote","POST",{group:selectedGroup,choice:selectedChoice,amountVnd:amount});me=j.user;renderMe();await loadHistory();$("#addedPoints").textContent="1 lượt";toast("Đã ghi nhận Vote và trừ "+points(amount)+".");}catch(e){toast(e.message)}};
+$("#bankForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/bank","POST",formData(e.target));await refreshMe();toast("Đã liên kết ngân hàng.");}catch(x){toast(x.message)}};
+$("#depositBtn").onclick=async()=>{try{await api("/api/request","POST",{kind:"deposit",amount:Number($("#depositAmount").value),note:$("#depositNote").value});await loadHistory();toast("Đã gửi yêu cầu nạp. Điểm được cộng sau khi Admin duyệt.");}catch(e){toast(e.message)}};
+$("#withdrawBtn").onclick=async()=>{try{await api("/api/request","POST",{kind:"withdraw",amount:Number($("#withdrawAmount").value)});await loadHistory();toast("Đã gửi yêu cầu rút.");}catch(e){toast(e.message)}};
+$("#reportForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/report","POST",formData(e.target));e.target.reset();toast("Đã gửi báo cáo sự cố.");}catch(x){toast(x.message)}};
+async function loadAdmin(){adminData=await api("/api/admin/overview");const d=adminData;
+$("#adminContent").innerHTML=`
+<div class="admin-block"><h3>Mã mời đăng ký</h3><button id="newInvite" class="btn">Tạo mã mời</button><div id="inviteResult"></div><p class="hint">${d.invites.map(x=>esc(x.code)+" · "+(x.used_by?"Đã dùng":"Chưa dùng")).join("<br>")}</p></div>
+<div class="admin-block"><h3>Thành viên (${d.users.length})</h3>${d.users.map(u=>`<div class="admin-row"><b>${esc(u.username)}</b> · ${u.role} · Ví tiền ${money(u.money_balance)} · Ví điểm ${points(u.points_balance)}<br><small>${u.locked?"Đã khóa":"Đang hoạt động"} · ${u.frozen?"Đóng băng":"Không đóng băng"}</small><br><button class="smallbtn" data-user="${u.id}" data-lock="${u.locked?0:1}">${u.locked?"Mở khóa":"Khóa"}</button><button class="smallbtn" data-user="${u.id}" data-freeze="${u.frozen?0:1}">${u.frozen?"Bỏ đóng băng":"Đóng băng"}</button><button class="smallbtn" data-adjust="${u.id}">Cộng/trừ ví</button><button class="smallbtn" data-bank="${u.id}">Xem/sửa ngân hàng</button></div>`).join("")}</div>
+<div class="admin-block"><h3>Yêu cầu nạp / rút</h3>${d.requests.map(r=>`<div class="admin-row">#${r.id} · ${esc(r.username)} · ${r.kind} · ${money(r.amount)} · <b>${r.status}</b><br><small>${r.created_at} · ${esc(r.note||"")}</small><br>${r.status==="pending"?(r.kind==="deposit"?`<button class="smallbtn" data-request="${r.id}" data-action="approve">Duyệt nạp điểm</button>`:`<button class="smallbtn" data-request="${r.id}" data-action="paid">Xác nhận đã chuyển tiền</button>`)+`<button class="smallbtn" data-request="${r.id}" data-action="reject">Từ chối</button>`:""}</div>`).join("")||"Chưa có yêu cầu."}</div>
+<div class="admin-block"><h3>Báo cáo lỗi / sự cố</h3>${d.reports.map(r=>`<div class="admin-row">#${r.id} · ${esc(r.username||"Ẩn danh")} · <b>${esc(r.subject)}</b><p>${esc(r.message)}</p><small>${r.status}</small><br><button class="smallbtn" data-report="${r.id}">Đánh dấu đã xem</button></div>`).join("")||"Chưa có báo cáo."}</div>
+<div class="admin-block"><h3>Đăng bài tỉnh thành / rạp chiếu</h3><form id="postForm"><label>Chuyên mục<select name="section"><option value="home">Trang chủ / Video giới thiệu</option><option value="city">Tỉnh thành</option><option value="cinema">Rạp chiếu phim</option></select></label><label>Tiêu đề<input name="title" required></label><label>Nội dung<textarea name="body"></textarea></label><label>URL ảnh/video<input name="mediaUrl" placeholder="https://..."></label><label>Loại media<select name="mediaType"><option value="image">Ảnh</option><option value="video">Video</option></select></label><label>Link liên hệ (nếu có)<input name="contactUrl"></label><button class="btn">Đăng bài</button></form><h4>Bài đã đăng</h4>${d.posts.map(p=>`<div class="admin-row">[${p.section}] ${esc(p.title)} <button class="smallbtn" data-delpost="${p.id}">Xóa</button></div>`).join("")}</div>
+<div class="admin-block"><h3>Thông báo</h3><form id="noticeForm"><label>Tiêu đề<input name="title" required></label><label>Nội dung<textarea name="body" required></textarea></label><button class="btn">Đăng thông báo</button></form>${d.notices.map(n=>`<div class="admin-row">${esc(n.title)} <button class="smallbtn" data-delnotice="${n.id}">Xóa</button></div>`).join("")}</div>`;
+$("#newInvite").onclick=async()=>{try{const j=await api("/api/admin/invite","POST",{});$("#inviteResult").innerHTML=`<b>Mã mời: ${esc(j.code)}</b>`;toast("Đã tạo mã mời.");}catch(e){toast(e.message)}};
+$("#adminContent").querySelectorAll("[data-user][data-lock]").forEach(b=>b.onclick=async()=>{try{const u=adminData.users.find(x=>x.id===Number(b.dataset.user));await api(`/api/admin/user/${b.dataset.user}/status`,"POST",{locked:b.dataset.lock==="1",frozen:!!u.frozen});await loadAdmin();toast("Đã cập nhật trạng thái.");}catch(e){toast(e.message)}});
+$("#adminContent").querySelectorAll("[data-user][data-freeze]").forEach(b=>b.onclick=async()=>{try{const u=adminData.users.find(x=>x.id===Number(b.dataset.user));await api(`/api/admin/user/${b.dataset.user}/status`,"POST",{locked:!!u.locked,frozen:b.dataset.freeze==="1"});await loadAdmin();toast("Đã cập nhật trạng thái.");}catch(e){toast(e.message)}});
+$("#adminContent").querySelectorAll("[data-adjust]").forEach(b=>b.onclick=async()=>{const wallet=prompt("Nhập money hoặc points");if(!wallet)return;const delta=Number(prompt("Nhập số dương để cộng, số âm để trừ"));if(!Number.isSafeInteger(delta)||!delta)return;const note=prompt("Lý do điều chỉnh")||"Admin điều chỉnh";try{await api(`/api/admin/user/${b.dataset.adjust}/balance`,"POST",{wallet,delta,note});await loadAdmin();toast("Đã điều chỉnh số dư.");}catch(e){toast(e.message)}});
+$("#adminContent").querySelectorAll("[data-bank]").forEach(b=>b.onclick=async()=>{try{const j=await api(`/api/admin/user/${b.dataset.bank}/bank`);const [bankName,accountName,accountNumber]=j.bank.split(" | ");const bn=prompt("Ngân hàng",bankName||"");if(bn===null)return;const an=prompt("Chủ tài khoản",accountName||"");if(an===null)return;const no=prompt("Số tài khoản",accountNumber||"");if(no===null)return;await api(`/api/admin/user/${b.dataset.bank}/bank`,"POST",{bankName:bn,accountName:an,accountNumber:no});toast("Đã cập nhật ngân hàng.");}catch(e){toast(e.message)}});
+$("#adminContent").querySelectorAll("[data-request]").forEach(b=>b.onclick=async()=>{const note=prompt("Ghi chú Admin (không bắt buộc)")||"";try{await api(`/api/admin/request/${b.dataset.request}`,"POST",{action:b.dataset.action,adminNote:note});await loadAdmin();await refreshMe();toast("Đã xử lý yêu cầu.");}catch(e){toast(e.message)}});
+$("#adminContent").querySelectorAll("[data-report]").forEach(b=>b.onclick=async()=>{await api(`/api/admin/report/${b.dataset.report}`,"POST",{status:"reviewed"});await loadAdmin();});
+$("#postForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/admin/post","POST",formData(e.target));await loadAdmin();await loadContent();toast("Đã đăng bài.");}catch(x){toast(x.message)}};
+$("#noticeForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/admin/notice","POST",formData(e.target));await loadAdmin();toast("Đã đăng thông báo.");}catch(x){toast(x.message)}};
+$("#adminContent").querySelectorAll("[data-delpost]").forEach(b=>b.onclick=async()=>{if(confirm("Xóa bài này?")){await api(`/api/admin/post/${b.dataset.delpost}/delete`,"POST",{});await loadAdmin();await loadContent();}});
+$("#adminContent").querySelectorAll("[data-delnotice]").forEach(b=>b.onclick=async()=>{if(confirm("Xóa thông báo này?")){await api(`/api/admin/notice/${b.dataset.delnotice}/delete`,"POST",{});await loadAdmin();}});
+}
+$("#refreshAdmin").onclick=loadAdmin;
+const adminAccess=document.createElement("button");adminAccess.id="adminAccess";adminAccess.className="btn ghost";adminAccess.textContent="Mở trang Admin";adminAccess.hidden=true;adminAccess.onclick=()=>showPage("admin");document.querySelector(".member-head")?.appendChild(adminAccess);
+(async()=>{try{await loadContent();await refreshMe();if(!me)showPage("account");else showPage("home");}catch(e){toast(e.message);showPage("account");}})();
