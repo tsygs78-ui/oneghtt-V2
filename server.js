@@ -137,7 +137,7 @@ app.post("/api/register",(req,res)=>{
     const password=String(req.body.password||"");
     const code=String(req.body.inviteCode||"").trim().toUpperCase();
     if(!/^[a-zA-Z0-9_]{3,24}$/.test(username)) throw new Error("Tên đăng nhập 3–24 ký tự, chỉ gồm chữ, số và _.");
-    if(password.length<10) throw new Error("Mật khẩu cần ít nhất 10 ký tự.");
+    if(password.length<5) throw new Error("Mật khẩu phải có ít nhất 5 ký tự (chữ hoặc số đều được).");
     const invite=db.prepare("SELECT * FROM invites WHERE code=? AND used_by IS NULL").get(code);
     if(!invite) throw new Error("Mã mời không hợp lệ hoặc đã sử dụng.");
     const info=db.prepare("INSERT INTO users(username,email,password_hash) VALUES(?,?,?)")
@@ -151,8 +151,10 @@ app.post("/api/register",(req,res)=>{
   } catch(e) { res.status(400).json({error:e.message.includes("UNIQUE")?"Tên đăng nhập đã tồn tại.":e.message}); }
 });
 app.post("/api/login",(req,res)=>{
+  const password=String(req.body.password||"");
+  if(password.length<5) return res.status(400).json({error:"Mật khẩu phải có ít nhất 5 ký tự."});
   const u=db.prepare("SELECT * FROM users WHERE username=?").get(String(req.body.username||"").trim());
-  if(!u || !bcrypt.compareSync(String(req.body.password||""),u.password_hash)) return res.status(401).json({error:"Sai tên đăng nhập hoặc mật khẩu."});
+  if(!u || !bcrypt.compareSync(password,u.password_hash)) return res.status(401).json({error:"Sai tên đăng nhập hoặc mật khẩu."});
   if(u.locked || u.frozen) return res.status(403).json({error:"Tài khoản đang bị khóa hoặc đóng băng."});
   req.session.userId=u.id;
   req.session.save(err=>{
