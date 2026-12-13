@@ -210,3 +210,34 @@ main[data-page="account"] .account-section-body{padding:9px!important;}
  main[data-page="account"] .account-section summary small{font-size:6.7px!important;}
  main[data-page="account"] .account-section-body{padding:8px!important;}
 }
+
+
+/* FINAL REQUEST: clearer auth screens + compact 2-column member tiles */
+.auth-page{min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#15364d 0%,#091a29 42%,#040a12 100%);}
+.auth-page .auth-main{width:min(400px,calc(100% - 32px));margin:clamp(22px,6vh,58px) auto 28px;}
+.auth-page .auth-form,.auth-page .register-card{box-sizing:border-box;padding:28px 25px 24px;border:1px solid #315d76;border-radius:18px;background:linear-gradient(155deg,#132f43 0%,#0b1d2c 55%,#081522 100%);box-shadow:0 20px 55px #0008,inset 0 1px #ffffff12;}
+.auth-page .auth-wordmark{font-size:19px;letter-spacing:3px;margin-bottom:18px;color:#f3fbff;}
+.auth-page .eyebrow{font-size:9px;letter-spacing:1.7px;color:#82dff4;margin-bottom:7px;}
+.auth-page .page-title{font-size:25px;line-height:1.25;margin:0 0 19px;color:#f5fbff;}
+.auth-page label{display:block;margin:13px 0 11px;font-size:10px;line-height:1.4;letter-spacing:.55px;color:#d5e5ee;}
+.auth-page input{width:100%;box-sizing:border-box;min-height:47px;margin-top:7px;padding:11px 13px;border:1px solid #34546a;border-radius:10px;background:#071725;color:#f5fbff;font-size:13px;}
+.auth-page input:focus{outline:none;border-color:#5bd7f2;box-shadow:0 0 0 3px #42c9ed22;}
+.auth-page input::placeholder{color:#7892a3;}
+.auth-page .auth-links{font-size:11px;margin:5px 0 15px;}
+.auth-page .auth-submit,.auth-page form .btn{width:100%;min-height:46px;border-radius:10px;font-size:11px;letter-spacing:.35px;font-weight:800;}
+.auth-page .auth-divider{margin:16px 0;font-size:9px;color:#8ca8b8;}
+.auth-page .auth-foot{font-size:10px;line-height:1.5;color:#9ab0bf;text-align:center;margin:13px 0 0;}
+.auth-page .back{display:inline-block;margin-bottom:17px;font-size:11px;}
+@media(max-width:650px){.auth-page .auth-main{width:calc(100% - 28px);margin:20px auto}.auth-page .auth-form,.auth-page .register-card{padding:24px 18px 21px;border-radius:15px}.auth-page .page-title{font-size:23px}.auth-page input{min-height:45px}}
+
+/* Compact member menu cards: two equal columns, about half-size footprint. */
+main[data-page="account"] .account-menu{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important;margin-top:9px!important;}
+main[data-page="account"] .account-section{min-width:0!important;margin:0!important;border-radius:9px!important;}
+main[data-page="account"] .account-section summary{box-sizing:border-box!important;min-height:40px!important;height:auto!important;padding:4px 5px!important;grid-template-columns:18px minmax(0,1fr) 7px!important;column-gap:4px!important;align-content:center!important;}
+main[data-page="account"] .account-section summary>span{width:17px!important;height:17px!important;border-radius:5px!important;font-size:9px!important;}
+main[data-page="account"] .account-section summary b{font-size:7.6px!important;line-height:1.15!important;letter-spacing:0!important;}
+main[data-page="account"] .account-section summary small{font-size:6.2px!important;line-height:1.1!important;margin-top:1px!important;}
+main[data-page="account"] .account-section summary:after{font-size:8px!important;}
+main[data-page="account"] .account-section[open] summary{min-height:38px!important;}
+main[data-page="account"] .account-section-body{padding:9px!important;}
+@media(max-width:650px){main[data-page="account"] .account-menu{gap:4px!important}main[data-page="account"] .account-section summary{min-height:38px!important;padding:4px!important;grid-template-columns:16px minmax(0,1fr) 6px!important;column-gap:3px!important}main[data-page="account"] .account-section summary>span{width:15px!important;height:15px!important;font-size:8px!important}main[data-page="account"] .account-section summary b{font-size:7px!important}main[data-page="account"] .account-section summary small{font-size:5.8px!important}main[data-page="account"] .account-section-body{padding:8px!important}}
