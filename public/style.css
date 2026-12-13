@@ -290,3 +290,90 @@ main[data-page="account"] .account-section summary small{font-size:9.5px!importa
 
 /* Vote premium controls */
 .vote-tiles .card{position:relative;overflow:hidden;transition:transform .2s,border-color .2s;}.vote-tiles .card:hover{transform:translateY(-3px);border-color:var(--cyan)}.vote-tile-art{font-size:38px;margin:15px 0 5px;filter:drop-shadow(0 5px 12px #00cfff55)}.choice{min-height:126px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background-size:cover;background-position:center;box-shadow:inset 0 1px #ffffff18,0 8px 20px #0005}.choice-art{font-size:30px;filter:drop-shadow(0 4px 8px #0009)}.choice small{font-size:11px}.choice:disabled{opacity:.48;cursor:not-allowed;filter:grayscale(.5)}.vote-admin-toggle{display:flex;align-items:center;gap:8px}.vote-admin-toggle input{width:auto}.vote-admin-toggle{margin:10px 0}.vote-admin-toggle input{accent-color:var(--cyan)}@media(max-width:650px){.vote-tiles .card{padding:15px}.choice{min-height:110px}}
+
+/* ONNIGHTT luxury visual pass: layered 3D vote, refined auth and Vietnam map */
+.auth-page{background:radial-gradient(ellipse at 50% 2%,#17445d 0%,#0a2032 38%,#030912 100%);}
+.auth-page .auth-main{width:min(448px,calc(100% - 26px));margin:clamp(18px,5vh,48px) auto 28px;}
+.auth-shell-static .auth-form{position:relative;isolation:isolate;overflow:hidden;border:1px solid #397a96;border-radius:22px;padding:clamp(22px,5vw,34px);background:linear-gradient(145deg,rgba(17,48,69,.98),rgba(7,18,31,.99) 70%);box-shadow:0 28px 80px #0009,0 0 38px #10bfe51a,inset 0 1px #ffffff22;}
+.auth-shell-static .auth-form:after{content:"";position:absolute;z-index:-1;width:240px;height:240px;right:-110px;top:-125px;border-radius:50%;background:radial-gradient(circle,#36dfff30,transparent 68%);pointer-events:none;}
+.auth-page .auth-wordmark{font-size:21px;letter-spacing:3.6px;margin-bottom:24px;text-align:center;text-shadow:0 0 24px #30dfff55;}
+.auth-page .auth-tabs{padding:5px;border:1px solid #315a72;border-radius:13px;background:#061522;box-shadow:inset 0 2px 8px #0008;}
+.auth-page .auth-tab{min-height:43px;border-radius:10px;letter-spacing:.8px;}
+.auth-page .auth-tab.active{background:linear-gradient(135deg,#087ca4,#17c5df);border-color:#74eaff;color:#00131f;box-shadow:0 6px 18px #00c8e955,inset 0 1px #ffffff80;}
+.auth-page .page-title{font-size:clamp(24px,6vw,30px);letter-spacing:.15px;text-shadow:0 3px 20px #0008;}
+.auth-page label{font-size:10px;letter-spacing:.75px;color:#d7eaf2;}
+.auth-page input{min-height:49px;border-radius:12px;border-color:#315d77;background:linear-gradient(180deg,#061522,#0a1d2c);box-shadow:inset 0 2px 7px #0007;}
+.auth-page input:focus{border-color:#65e6ff;box-shadow:0 0 0 3px #2bd4f52a,0 0 22px #1ac8ed20;}
+.auth-page .auth-submit{min-height:50px;border-radius:12px;background:linear-gradient(115deg,#0877a7,#13c6df 60%,#7defff);box-shadow:0 9px 25px #00bfe544,inset 0 1px #ffffff80;color:#03131c;font-size:12px;letter-spacing:.7px;}
+.vote-tiles{gap:13px!important;}
+.vote-tiles .card{position:relative;isolation:isolate;overflow:hidden;min-height:178px;padding:16px 14px;border-radius:18px;border:1px solid #28617e;background:linear-gradient(145deg,#163b55 0%,#0b1e30 56%,#071421 100%);box-shadow:0 14px 30px #0007,inset 0 1px #ffffff1b;transition:transform .22s,border-color .22s,box-shadow .22s;}
+.vote-tiles .card:before{content:"";position:absolute;z-index:-1;width:150px;height:150px;right:-45px;top:-60px;border-radius:50%;background:radial-gradient(circle,#25dfff25,transparent 70%);}
+.vote-tiles .card:hover{transform:translateY(-5px);border-color:#65eaff;box-shadow:0 20px 40px #0009,0 0 24px #11c8f32b,inset 0 1px #ffffff2a;}
+.vote-tiles .pill{align-self:flex-start;background:#061a2b;border-color:#3b7995;color:#9beeff;letter-spacing:1px;}
+.vote-tiles .card h3{font-size:16px;letter-spacing:.5px;color:#f0fbff;}
+.vote-tiles .card small{font-size:11px;color:#91b8ca;}
+.vote-tiles .card b{font-size:12px;color:#76eaff;}
+.vote-tile-art{height:70px;width:100%;display:grid;place-items:center;position:relative;margin:3px 0 2px;filter:drop-shadow(0 12px 13px #0008);}
+.vote-tile-art span{position:relative;z-index:2;font-size:54px;line-height:1;background:linear-gradient(145deg,#fff,#7deaff 45%,#1685c5 80%);color:transparent;background-clip:text;-webkit-background-clip:text;text-shadow:0 0 20px #35dfff80;transform:translateY(-2px);}
+.vote-tile-art i,.choice-art i{position:absolute;width:64px;height:17px;bottom:1px;border-radius:50%;background:#1bd7ff35;filter:blur(8px);}
+.art-heart span,.art-heart b{background-image:linear-gradient(145deg,#fff0f4,#ff8197 38%,#a51c4a 78%);}
+.art-diamond span,.art-diamond b{background-image:linear-gradient(145deg,#fff,#a6f5ff 35%,#1787d5 78%);}
+.art-star span,.art-star b{background-image:linear-gradient(145deg,#fff8cf,#ffd65d 42%,#a96b12 82%);}
+.art-cool b{background-image:linear-gradient(145deg,#fff,#e5f7ff 50%,#89a9c3 90%);}
+.vote-summary-panel{margin-top:20px!important;border-color:#2c6886;background:linear-gradient(145deg,#102b40,#081725);box-shadow:0 15px 36px #0006,inset 0 1px #ffffff12;}
+.vote-summary-title{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px;}
+.vote-summary-title h2{margin:4px 0;font-size:20px;}
+.vote-live-dot{white-space:nowrap;font-size:9px;color:#7bffd5;border:1px solid #247a70;background:#0c2c2c;border-radius:99px;padding:5px 9px;letter-spacing:.5px;}
+.vote-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
+.vote-summary-card{border-color:#2b5d79;background:linear-gradient(145deg,#13354c,#081725);box-shadow:inset 0 1px #ffffff12,0 7px 16px #0003;}
+.vote-summary-card>strong{font-size:21px;text-shadow:0 0 16px #30dfff44;}
+.choice{position:relative;isolation:isolate;overflow:hidden;min-height:150px;border-radius:16px!important;background:linear-gradient(145deg,#173b52,#081827);box-shadow:0 12px 24px #0006,inset 0 1px #ffffff24!important;transition:transform .18s,box-shadow .18s;}
+.choice:before{content:"";position:absolute;z-index:-1;width:150px;height:150px;top:-85px;left:calc(50% - 75px);border-radius:50%;background:radial-gradient(circle,#ffffff22,transparent 68%);}
+.choice:hover:not(:disabled){transform:translateY(-3px);box-shadow:0 16px 28px #0008,0 0 18px #22d8ff25!important;}
+.choice.active{border-color:#70efff!important;box-shadow:0 0 0 2px #25d9ff,0 0 24px #18cfff4a,inset 0 1px #ffffff40!important;}
+.choice-art{position:relative;display:grid;place-items:center;width:70px;height:70px;margin-bottom:7px;filter:drop-shadow(0 9px 9px #0009);}
+.choice-art b{z-index:2;font-size:54px;line-height:1;background:linear-gradient(145deg,#fff,#7deaff 45%,#1685c5 80%);color:transparent;background-clip:text;-webkit-background-clip:text;text-shadow:0 0 20px #35dfff70;}
+.choice[data-choice="Sexy"] .choice-art b{background-image:linear-gradient(145deg,#fff0f4,#ff8197 38%,#a51c4a 78%);}
+.choice[data-choice="Lady"] .choice-art b{background-image:linear-gradient(145deg,#fff,#a6f5ff 35%,#1787d5 78%);}
+.choice[data-choice="Great"] .choice-art b{background-image:linear-gradient(145deg,#fff8cf,#ffd65d 42%,#a96b12 82%);}
+.choice[data-choice="Cool"] .choice-art b{background-image:linear-gradient(145deg,#fff,#e5f7ff 50%,#89a9c3 90%);}
+.city-map-panel{position:relative;overflow:hidden;margin-bottom:16px;padding:20px;background:radial-gradient(ellipse at 50% 42%,#123c59 0,#091c30 60%,#071321 100%);border-color:#2a6787;box-shadow:0 18px 42px #0007,inset 0 1px #ffffff18;}
+.city-map-copy{text-align:center;position:relative;z-index:2}.city-map-copy h2{margin:5px 0;font-size:22px}.city-map-copy p{margin:0;font-size:12px;}
+.vietnam-map{height:540px;max-width:460px;margin:8px auto 0;position:relative;isolation:isolate;background:radial-gradient(ellipse at 50% 48%,#0b739a1c,transparent 68%);}
+.vn-map-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 15px 14px #0009);}
+.map-pin{position:absolute;left:var(--x);top:var(--y);z-index:2;transform:translate(-50%,-50%);width:15px;height:15px;border-radius:50%;display:grid;place-items:center;background:#b8faff;border:2px solid #efffff;box-shadow:0 0 0 4px #25dfff35,0 0 15px #22dfff;}
+.map-pin i{position:absolute;inset:-7px;border:1px solid #6beaff88;border-radius:50%;animation:mapPulse 2.2s infinite;}
+.map-pin span{position:absolute;left:13px;top:-8px;font-size:8px;color:#c8f8ff;text-shadow:0 1px 4px #001;white-space:nowrap;opacity:.8;}
+.map-pin:hover{z-index:4;transform:translate(-50%,-50%) scale(1.35);background:#fff;}
+.map-compass{position:absolute;right:5%;top:6%;border:1px solid #3e9bb8;border-radius:50%;width:38px;height:38px;display:grid;place-content:center;text-align:center;font-size:10px;line-height:1.1;color:#b8f6ff;background:#09253a;box-shadow:0 0 18px #18cfff28;}
+.city-map-legend{display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;font-size:10px;color:#b5dbe9;}
+.city-map-legend span{display:flex;align-items:center;gap:6px}.city-map-legend i{width:8px;height:8px;border-radius:50%;background:#a8f8ff;box-shadow:0 0 10px #21dfff;}.city-map-legend small{font-size:9px;color:#7f9fb3;}
+@keyframes mapPulse{0%{transform:scale(.65);opacity:.85}100%{transform:scale(1.8);opacity:0}}
+@media(max-width:650px){.auth-page .auth-main{width:calc(100% - 24px);margin:18px auto 24px}.auth-shell-static .auth-form{padding:21px 17px;border-radius:17px}.auth-page .auth-wordmark{margin-bottom:18px}.vote-tiles{gap:7px!important}.vote-tiles .card{min-height:144px;padding:10px 7px;border-radius:13px}.vote-tile-art{height:56px}.vote-tile-art span{font-size:43px}.vote-tiles .card h3{font-size:12px}.vote-tiles .card small{font-size:9px}.vote-tiles .card b{font-size:10px}.vote-tiles .pill{font-size:8px;padding:2px 5px}.vote-summary-grid{grid-template-columns:1fr}.vote-summary-title h2{font-size:18px}.choice{min-height:122px!important}.choice-art{width:56px;height:56px}.choice-art b{font-size:43px}.vietnam-map{height:470px;max-width:330px}.map-pin{width:12px;height:12px}.map-pin span{font-size:7px;left:10px}.city-map-panel{padding:16px 10px}.city-map-copy h2{font-size:19px}}
+
+/* ONNIGHTT premium raised map, preserving the user's supplied province boundaries */
+.city-map-panel{background:radial-gradient(ellipse at 50% 38%,#164b68 0,#0a2034 54%,#06111e 100%);border:1px solid #397f9d;box-shadow:0 22px 48px #0009,inset 0 1px #ffffff20;}
+.vietnam-map{height:auto;max-width:610px;min-height:0;margin:18px auto 12px;padding:18px 22px 24px;overflow:visible;background:radial-gradient(ellipse at 50% 46%,#28cfff20,transparent 68%);}
+.vn-map-stage{position:relative;padding:16px 18px 48px;border-radius:24px;background:linear-gradient(145deg,#153c55,#071827 68%);border:1px solid #4b91ad;box-shadow:0 24px 0 -9px #03101c,0 34px 34px -12px #000c,inset 0 1px #ffffff2b,inset 0 -10px 22px #020b14;transform:perspective(1100px) rotateX(3deg);transform-style:preserve-3d;}
+.vn-map-stage:before{content:"";position:absolute;inset:10px;border-radius:17px;border:1px solid #75dfff30;pointer-events:none;box-shadow:inset 0 0 30px #16bce51a;}
+.vn-map-image{position:relative;z-index:1;display:block;width:min(100%,470px);height:auto;max-height:790px;object-fit:contain;margin:0 auto;filter:drop-shadow(0 5px 0 #124765) drop-shadow(0 10px 0 #092b42) drop-shadow(0 17px 13px #000b) drop-shadow(0 0 18px #24cfff35);transform:translateZ(16px);}
+.vn-map-caption{position:absolute;z-index:2;left:18px;right:18px;bottom:14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#a8eaff;font-size:10px;font-weight:800;letter-spacing:1.3px;text-shadow:0 0 12px #22cfff75;}
+.city-map-legend small{color:#9bc4d6;}
+/* Premium 3D vote artwork */
+.vote-tile-art{position:relative;display:grid;place-items:center;height:78px;margin:12px auto 7px;width:100%;perspective:500px;}
+.vote-tile-art span{position:relative;z-index:2;display:grid;place-items:center;width:66px;height:66px;border-radius:22px;font-size:43px;line-height:1;color:#eafcff;background:linear-gradient(145deg,#3e7895,#102b43 58%,#071522);border:1px solid #8aeaff9c;box-shadow:0 10px 0 #04101c,0 16px 20px #0009,inset 0 2px 5px #ffffff65,inset 0 -9px 14px #020b14;transform:rotateX(10deg) rotateY(-9deg);text-shadow:0 3px 0 #07506e,0 0 18px #63eaff;}
+.vote-tile-art i{position:absolute;width:100px;height:35px;bottom:0;border-radius:50%;background:radial-gradient(ellipse,#1ccfff45,transparent 70%);filter:blur(5px);}
+.art-heart span{color:#ffb2c3;background:linear-gradient(145deg,#a74468,#3b1836 70%,#160d1d);text-shadow:0 3px 0 #6d183d,0 0 20px #ff6795;}
+.art-diamond span{color:#b8f7ff;background:linear-gradient(145deg,#3586b2,#123a62 70%,#07172a);text-shadow:0 3px 0 #07517b,0 0 20px #62eaff;}
+.art-star span{color:#ffe9a0;background:linear-gradient(145deg,#a77b37,#49351d 70%,#17121a);text-shadow:0 3px 0 #79511a,0 0 20px #ffd66a;}
+.choice{border:1px solid #4c8ca8!important;border-radius:16px!important;background:linear-gradient(145deg,#153b55,#071725)!important;box-shadow:0 8px 0 #03101b,0 14px 22px #0008,inset 0 1px #ffffff28!important;transition:transform .18s,filter .18s!important;}
+.choice:not(:disabled):hover{transform:translateY(-3px);filter:brightness(1.14);}
+.choice-art{width:64px;height:64px;display:grid;place-items:center;border-radius:20px;background:linear-gradient(145deg,#28617d,#091b2d);border:1px solid #83eaff88;box-shadow:0 7px 0 #03101b,0 11px 17px #0008,inset 0 2px 5px #ffffff35;}
+.choice-art b{font-size:40px;filter:drop-shadow(0 4px 4px #0009);}
+.auth-shell-static .auth-form{border:1px solid #367b9c;background:linear-gradient(150deg,#102c42ed,#071522f5 72%);box-shadow:0 24px 60px #000b,inset 0 1px #ffffff20,0 0 35px #00bde51c;}
+.auth-wordmark{text-shadow:0 0 20px #20dfff66;letter-spacing:2px;}
+.auth-tab{border:1px solid #285b75;letter-spacing:1px;}
+.auth-tab.active{box-shadow:0 0 22px #16cfff35,inset 0 1px #ffffff35;}
+.auth-form input{border:1px solid #326b86!important;background:linear-gradient(145deg,#061522,#0b2234)!important;box-shadow:inset 0 2px 7px #0008;}
+.auth-submit{box-shadow:0 7px 0 #06415a,0 13px 24px #0008,0 0 24px #12c9f13d;}
+@media(max-width:650px){.vietnam-map{height:auto;max-width:100%;padding:12px 8px 18px}.vn-map-stage{padding:10px 8px 42px;border-radius:17px}.vn-map-image{width:100%;max-height:690px}.vn-map-caption{left:10px;right:10px;bottom:12px;font-size:8px;letter-spacing:.8px}.vote-tile-art span{width:56px;height:56px;border-radius:17px;font-size:37px}.choice-art{width:58px;height:58px}.choice-art b{font-size:36px}}
