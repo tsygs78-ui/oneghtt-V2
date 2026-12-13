@@ -213,7 +213,7 @@ app.get("/api/content",(req,res)=>{
 });
 app.get("/api/history",requireAuth,(req,res)=>{
   res.json({ledger:db.prepare("SELECT * FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id),
-    requests:db.prepare("SELECT * FROM requests WHERE user_id=? AND kind='withdraw' ORDER BY id DESC LIMIT 100").all(req.user.id),
+    requests:db.prepare("SELECT * FROM requests WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id),
     votes:db.prepare("SELECT * FROM votes WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id)});
 });
 app.get("/api/bank",requireAuth,(req,res)=>{
@@ -239,20 +239,46 @@ app.post("/api/request",requireAuth,(req,res)=>{
   try {
     const kind=String(req.body.kind||"");
     const amount=asAmount(req.body.amount);
-    if(kind!=="withdraw") throw new Error("Loại yêu cầu không hợp lệ.");
+    if(kind!=="withdraw") throw new Error("Hiện chỉ hỗ trợ yêu cầu rút tiền.");
     if(amount<100000) throw new Error("Số tiền rút tối thiểu là 100.000 VNĐ (100 điểm).");
-    if(!req.user.bank_cipher) throw new Error("Bạn cần liên kết ngân hàng trước khi yêu cầu rút.");
+    if(kind==="withdraw" && !req.user.bank_cipher) throw new Error("Bạn cần liên kết ngân hàng trước khi yêu cầu rút.");
     if(kind==="withdraw" && req.user.money_balance<amount) throw new Error("Ví tiền không đủ.");
     const r=db.prepare("INSERT INTO requests(user_id,kind,amount,note) VALUES(?,?,?,?)")
       .run(req.user.id,kind,amount,String(req.body.note||"").slice(0,300));
     res.json({ok:true,id:r.lastInsertRowid});
   }catch(e){res.status(400).json({error:e.message});}
 });
+function readVoteConfig(){
+  const get=k=>db.prepare("SELECT value FROM app_settings WHERE key=?").get(k)?.value;
+  let saved={};try{saved=JSON.parse(get("vote_config")||"{}")}catch{}
+  const choices={Sexy:"❤️",Lady:"💎",Great:"⭐",Cool:"❄️"};
+  return {groups:[1,2,3].map(group=>({group,open:saved.groups?.[group]?.open!==false,title:String(saved.groups?.[group]?.title||`Vote nhóm ${group}`).slice(0,60)})),choices:Object.fromEntries(Object.keys(choices).map(k=>[k,{icon:choices[k],imageUrl:String(saved.choices?.[k]?.imageUrl||"")}]))};
+}
+app.get("/api/vote/stats",requireAuth,(req,res)=>{
+  const config=readVoteConfig();
+  const groups=[1,2,3].map(group=>{
+    const rows=db.prepare("SELECT choice,COUNT(*) AS ballots,SUM(points_spent) AS points FROM votes WHERE vote_group=? GROUP BY choice").all(group);
+    const total=rows.reduce((n,x)=>n+Number(x.points||0),0);
+    const totalVotes=rows.reduce((n,x)=>n+Number(x.ballots||0),0);
+    const meta=config.groups.find(x=>x.group===group);
+    return {...meta,total,totalVotes,choices:["Sexy","Lady","Great","Cool"].map(choice=>{const x=rows.find(r=>r.choice===choice);const points=Number(x?.points||0);return {choice,points,ballots:Number(x?.ballots||0),percent:total?Math.round(points*1000/total)/10:0}})};
+  });
+  res.json({groups,choices:config.choices});
+});
+app.post("/api/admin/vote-config",requireAdmin,(req,res)=>{
+  const groups={};
+  for(const n of [1,2,3]){const x=req.body.groups?.[n]||{};groups[n]={open:x.open===true,title:String(x.title||`Vote nhóm ${n}`).trim().slice(0,60)||`Vote nhóm ${n}`};}
+  const validUrl=v=>{const x=String(v||'').trim();if(!x)return '';try{const u=new URL(x);return ['https:','http:'].includes(u.protocol)?x:''}catch{return ''}};
+  const choices={};for(const name of ['Sexy','Lady','Great','Cool']){const raw=req.body.choices?.[name]?.imageUrl||'';const url=validUrl(raw);if(raw&&!url)return res.status(400).json({error:`Ảnh ${name} phải là liên kết http/https hợp lệ.`});choices[name]={imageUrl:url};}
+  db.prepare("INSERT INTO app_settings(key,value) VALUES('vote_config',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify({groups,choices}));
+  res.json({ok:true,config:readVoteConfig()});
+});
 app.post("/api/vote",requireAuth,(req,res)=>{
   try {
     const group=Number(req.body.group), choice=String(req.body.choice||"");
     const amount=asAmount(req.body.amountVnd);
     if(![1,2,3].includes(group)) throw new Error("Nhóm Vote không hợp lệ.");
+    if(readVoteConfig().groups.find(x=>x.group===group)?.open!==true) throw new Error("Nhóm Vote này hiện đang đóng.");
     if(!["Sexy","Lady","Great","Cool"].includes(choice)) throw new Error("Lựa chọn không hợp lệ.");
     const points=amount; // 1.000 VND = 1.000 điểm
     const tx=db.transaction(()=>{
@@ -280,6 +306,7 @@ app.get("/api/admin/overview",requireAdmin,(req,res)=>{
     reports:db.prepare("SELECT r.*,u.username FROM reports r LEFT JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 200").all(),
     invites:db.prepare("SELECT * FROM invites ORDER BY id DESC LIMIT 100").all(),
     votes:db.prepare("SELECT v.*,u.username FROM votes v JOIN users u ON u.id=v.user_id ORDER BY v.id DESC LIMIT 300").all(),
+    voteConfig:readVoteConfig(),
     posts:db.prepare("SELECT * FROM posts ORDER BY id DESC LIMIT 100").all(),
     notices:db.prepare("SELECT * FROM notices ORDER BY id DESC LIMIT 100").all(),
     cityConfig:(()=>{const get=k=>db.prepare("SELECT value FROM app_settings WHERE key=?").get(k)?.value||"";let featured=[];try{featured=JSON.parse(get("city_featured_members")||"[]")}catch{};return {gatherUrl:get("city_gather_url"),supportUrl:get("city_support_url")||process.env.SUPPORT_CONTACT_URL||"",featuredMembers:featured};})()
@@ -357,10 +384,11 @@ app.post("/api/admin/request/:id",requireAdmin,(req,res)=>{
     const tx=db.transaction(()=>{
       const r=db.prepare("SELECT * FROM requests WHERE id=?").get(id); if(!r) throw new Error("Không tìm thấy yêu cầu.");
       if(r.status!=="pending") throw new Error("Yêu cầu đã được xử lý.");
-      if(r.kind!=="withdraw") throw new Error("Loại yêu cầu này không còn được hỗ trợ.");
       const u=db.prepare("SELECT * FROM users WHERE id=?").get(r.user_id);
       if(action==="reject") db.prepare("UPDATE requests SET status='rejected',admin_note=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").run(adminNote,id);
-      else if(action==="paid" && r.kind==="withdraw") {
+      else if(action==="approve" && r.kind==="deposit") {
+        throw new Error("Chức năng nạp đã ngừng hoạt động; dữ liệu lịch sử cũ được giữ nguyên.");
+      } else if(action==="paid" && r.kind==="withdraw") {
         if(u.money_balance<r.amount) throw new Error("Ví tiền không đủ tại thời điểm xác nhận chuyển.");
         const balance=u.money_balance-r.amount;
         db.prepare("UPDATE users SET money_balance=? WHERE id=?").run(balance,u.id);
