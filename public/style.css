@@ -75,3 +75,132 @@
 .account-section-body .btn,.password-form .btn{min-height:40px;font-size:11px}
 @media(max-width:650px){.auth-page .auth-main{width:calc(100% - 24px);margin:28px auto}.auth-shell-static .auth-form,.register-card{padding:20px 17px;border-radius:16px}.account-menu{gap:6px}.account-section summary{min-height:53px;padding:7px 6px;grid-template-columns:24px minmax(0,1fr);column-gap:5px}.account-section summary>span{width:23px;height:23px;font-size:12px}.account-section summary b{font-size:9px}.account-section summary small{font-size:7.5px}.account-section-body{padding:8px}.account-section[open]{grid-column:1/-1}}
 .auth-wordmark{font-size:19px;font-weight:900;letter-spacing:3px;color:#f1fbff;margin-bottom:19px;text-shadow:0 0 18px #00cfff35}.auth-wordmark span{color:#58e6ff;font-size:12px}
+
+
+/* FINAL ACCOUNT + ADMIN TILE REWORK: compact, equal two-column cards */
+main[data-page="account"] .account-menu,
+main[data-page="admin"] .admin-grid {
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  align-items:stretch;
+  gap:9px !important;
+  margin-top:12px;
+}
+main[data-page="account"] .account-section,
+main[data-page="admin"] .admin-grid > .account-section {
+  width:100%; min-width:0; margin:0 !important;
+  border:1px solid #244b66; border-radius:13px;
+  overflow:hidden;
+  background:linear-gradient(145deg,#10283b 0%,#091827 100%);
+  box-shadow:0 7px 18px #0003,inset 0 1px #ffffff0b;
+}
+main[data-page="account"] .account-section summary,
+main[data-page="admin"] .admin-grid > .account-section summary {
+  min-height:68px !important; height:100%; box-sizing:border-box;
+  display:grid; grid-template-columns:31px minmax(0,1fr) 10px !important;
+  align-content:center; align-items:center; column-gap:7px !important;
+  padding:9px 8px !important; cursor:pointer; list-style:none;
+}
+main[data-page="account"] .account-section summary::-webkit-details-marker,
+main[data-page="admin"] .admin-grid > .account-section summary::-webkit-details-marker {display:none}
+main[data-page="account"] .account-section summary > span,
+main[data-page="admin"] .admin-grid > .account-section summary > span {
+  width:30px !important;height:30px !important;display:grid;place-items:center;
+  border-radius:9px;background:#123b54;color:#73e5ff;font-size:15px !important;
+  border:1px solid #28617c;
+}
+main[data-page="account"] .account-section summary b,
+main[data-page="admin"] .admin-grid > .account-section summary b {
+  display:block;font-size:10px !important;line-height:1.3;color:#effaff;
+  overflow-wrap:anywhere;
+}
+main[data-page="account"] .account-section summary small,
+main[data-page="admin"] .admin-grid > .account-section summary small {
+  display:block;margin-top:3px;font-size:8px !important;line-height:1.25;color:#8eafc2;
+}
+main[data-page="account"] .account-section summary:after,
+main[data-page="admin"] .admin-grid > .account-section summary:after {
+  content:'⌄';color:#68dff7;font-size:12px;justify-self:end;
+}
+main[data-page="account"] .account-section[open],
+main[data-page="admin"] .admin-grid > .account-section[open] {
+  grid-column:1/-1 !important;
+}
+main[data-page="account"] .account-section[open] summary,
+main[data-page="admin"] .admin-grid > .account-section[open] summary {
+  min-height:58px !important;border-bottom:1px solid #244b66;
+}
+main[data-page="account"] .account-section-body,
+main[data-page="admin"] .admin-grid > .account-section .account-section-body {
+  padding:13px !important;background:#071522;
+}
+main[data-page="account"] .password-collapsible,
+main[data-page="admin"] .admin-grid > .admin-password-panel {
+  margin:0 !important;padding:0 !important;
+}
+main[data-page="account"] .account-hero {padding:14px;gap:10px}
+main[data-page="account"] .account-hero-copy h2 {font-size:17px}
+main[data-page="account"] .account-hero-copy small {font-size:10px}
+main[data-page="account"] .account-balance b {font-size:20px}
+main[data-page="account"] .account-logout {margin-top:12px}
+@media(max-width:650px){
+ main[data-page="account"] .account-menu,
+ main[data-page="admin"] .admin-grid {grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:7px !important}
+ main[data-page="account"] .account-section summary,
+ main[data-page="admin"] .admin-grid > .account-section summary {
+  min-height:64px !important;padding:8px 6px !important;
+  grid-template-columns:27px minmax(0,1fr) 9px !important;column-gap:5px !important;
+ }
+ main[data-page="account"] .account-section summary > span,
+ main[data-page="admin"] .admin-grid > .account-section summary > span {
+  width:26px !important;height:26px !important;font-size:13px !important;
+ }
+ main[data-page="account"] .account-section summary b,
+ main[data-page="admin"] .admin-grid > .account-section summary b {font-size:9px !important}
+ main[data-page="account"] .account-section summary small,
+ main[data-page="admin"] .admin-grid > .account-section summary small {font-size:7.5px !important}
+ main[data-page="account"] .account-section-body,
+ main[data-page="admin"] .admin-grid > .account-section .account-section-body {padding:10px !important}
+}
+
+/* ONNIGHTT polished authentication screens and compact member tiles */
+.auth-page{background:radial-gradient(ellipse at 50% -12%,#164565 0%,#091827 43%,#040910 100%)}
+.auth-page .auth-main{width:min(440px,calc(100% - 30px));margin:clamp(22px,6vh,58px) auto 28px;align-items:center}
+.auth-shell-static .auth-form,.register-card{position:relative;overflow:hidden;padding:clamp(22px,5vw,34px);border:1px solid #2a6685;border-radius:22px;background:linear-gradient(155deg,#122e44 0%,#0a1a2a 52%,#07121e 100%);box-shadow:0 24px 70px #0009,inset 0 1px #ffffff12}
+.auth-shell-static .auth-form:before,.register-card:before{content:"";position:absolute;width:210px;height:210px;right:-115px;top:-125px;border:1px solid #43d8ff25;border-radius:50%;box-shadow:0 0 0 18px #43d8ff08,0 0 0 38px #43d8ff05;pointer-events:none}
+.auth-brand-mark{position:relative;display:grid;justify-items:center;gap:7px;margin:0 auto 25px;text-align:center}
+.auth-mark-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;border:1px solid #36b8dd;background:linear-gradient(145deg,#14506b,#0a263b);color:#8aeeff;font-size:25px;font-weight:950;box-shadow:0 0 28px #00cfff2b,inset 0 1px #ffffff20}
+.auth-wordmark{margin:2px 0 0;font-size:19px;font-weight:950;letter-spacing:3.2px;color:#f3fbff;text-shadow:0 0 18px #00cfff35}
+.auth-wordmark i{font-size:10px;color:#5be8ff;font-style:normal}
+.auth-secure-label{font-size:8px;font-weight:900;letter-spacing:1.8px;color:#76b9d1}
+.auth-heading{position:relative;margin-bottom:21px}
+.auth-page .auth-heading .eyebrow{font-size:9px;letter-spacing:2px;color:#62dff7}
+.auth-page .auth-heading .page-title{margin:7px 0;font-size:27px;letter-spacing:-.4px}
+.auth-page .auth-heading .muted{margin:0;font-size:11px;color:#9bb8ca}
+.auth-page label{display:grid;gap:7px;margin:14px 0;color:#cce5f1;font-size:10px;font-weight:850;letter-spacing:.65px}
+.auth-page input{min-height:48px;margin:0;padding:12px 14px;border:1px solid #315b75;border-radius:12px;background:linear-gradient(180deg,#071725,#06121e);font-size:13px;transition:border-color .2s,box-shadow .2s}
+.auth-page input::placeholder{color:#668397}
+.auth-page input:focus{border-color:#42d5f5;box-shadow:0 0 0 3px #21bde526,0 0 18px #00bfff12}
+.auth-page .auth-links{margin:9px 0 18px;font-size:11px}
+.auth-page .auth-links a{color:#73e3fa;font-weight:750}
+.auth-page .auth-submit,.auth-page form .btn{min-height:48px;border-radius:12px;font-size:11px;letter-spacing:.5px;box-shadow:0 8px 20px #008cc42b}
+.auth-page .btn.secondary{background:linear-gradient(145deg,#132d43,#0d2032);border:1px solid #2e6683;color:#dff8ff;box-shadow:none}
+.auth-page .auth-divider{margin:20px 0 14px;font-size:8px;letter-spacing:1.4px;color:#789eb4}
+.auth-page .auth-divider:before,.auth-page .auth-divider:after{background:linear-gradient(90deg,transparent,#315b75,transparent)}
+.auth-page .auth-foot{margin:16px 0 0;font-size:9px;color:#7695a9;line-height:1.6}
+.auth-page .back{margin-bottom:20px;font-size:11px;font-weight:750}
+.auth-page form{position:relative}
+.auth-page form label:first-child{margin-top:0}
+@media(max-width:650px){.auth-page .auth-main{width:calc(100% - 26px);margin:22px auto}.auth-shell-static .auth-form,.register-card{padding:22px 18px;border-radius:19px}.auth-brand-mark{margin-bottom:22px}.auth-mark-icon{width:44px;height:44px}.auth-page .auth-heading .page-title{font-size:25px}.auth-page input{min-height:46px}}
+
+/* Smaller, consistent account tiles on narrow screens */
+main[data-page="account"] .account-menu{gap:6px!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+main[data-page="account"] .account-section{border-radius:10px}
+main[data-page="account"] .account-section summary{min-height:54px!important;padding:6px 7px!important;grid-template-columns:23px minmax(0,1fr) 8px!important;column-gap:5px!important}
+main[data-page="account"] .account-section summary>span{width:22px!important;height:22px!important;border-radius:7px;font-size:11px!important}
+main[data-page="account"] .account-section summary b{font-size:9px!important;line-height:1.2}
+main[data-page="account"] .account-section summary small{font-size:7px!important;line-height:1.2;margin-top:2px}
+main[data-page="account"] .account-section summary:after{font-size:9px}
+main[data-page="account"] .account-section-body{padding:9px!important}
+main[data-page="account"] .account-section[open]{grid-column:1/-1!important}
+@media(max-width:380px){main[data-page="account"] .account-section summary{grid-template-columns:20px minmax(0,1fr) 7px!important;padding:5px!important;column-gap:4px!important;min-height:50px!important}main[data-page="account"] .account-section summary>span{width:19px!important;height:19px!important;font-size:10px!important}main[data-page="account"] .account-section summary b{font-size:8px!important}main[data-page="account"] .account-section summary small{font-size:6.5px!important}}
