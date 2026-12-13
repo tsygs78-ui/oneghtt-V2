@@ -1,12 +1,11 @@
-# ONNIGHTT V2 – Cập nhật giao diện theo bản đồ tham chiếu
+# ONNIGHTT V2 – Ghi chú cập nhật giao diện
 
-## Những thay đổi trong bản này
-- Thay bản đồ SVG minh họa bằng ảnh bản đồ 34 tỉnh/thành do người dùng cung cấp; giữ nguyên tên tỉnh, ranh giới và nhãn Hoàng Sa – Trường Sa trong ảnh.
-- Tạo hiệu ứng bản đồ dạng tấm nổi 3D bằng phối cảnh, lớp đế, viền sáng và đổ bóng; tối ưu co giãn cho điện thoại.
-- Danh sách tỉnh/thành, lọc vùng và tìm kiếm vẫn dùng dữ liệu hiện có; chọn tên tỉnh trong danh sách để mở nội dung tương ứng.
-- Tinh chỉnh chiều sâu, khung, ánh sáng cho ba thẻ Vote, bốn lựa chọn và khung đăng nhập/đăng ký.
+## Trạng thái hiện tại
+- Đã bỏ phần ảnh bản đồ khỏi trang Tỉnh thành và dọn các kiểu CSS liên quan đến bản đồ.
+- Trang Tỉnh thành tiếp tục giữ danh sách tỉnh/thành, bộ lọc Tất cả / Miền Bắc / Miền Trung / Miền Nam và chức năng tìm kiếm.
+- Giữ nguyên các thẻ Giao lưu – Tâm sự, Liên hệ hỗ trợ và Thành viên nổi bật.
+- Giữ lại phần tinh chỉnh giao diện Vote và đăng nhập/đăng ký.
 
-## Giới hạn cần biết
-- Ảnh bản đồ là ảnh tham chiếu dạng raster, không phải dữ liệu GIS/vector; bấm trực tiếp từng vùng địa lý trên ảnh chưa được hỗ trợ. Có thể chọn tỉnh qua danh sách/tìm kiếm.
-- Chưa thể xác nhận toàn bộ luồng website hoạt động trên máy chủ thật trong môi trường đóng gói này. Cần chạy thử với cơ sở dữ liệu sao lưu trước khi thay bản đang hoạt động.
-- Không thay đổi schema hay xóa dữ liệu tài khoản, số dư, lịch sử, ngân hàng.
+## Lưu ý
+- Không thay đổi schema hay xóa dữ liệu tài khoản, số dư, lịch sử hoặc ngân hàng.
+- Cần chạy thử trên môi trường Render với bản sao lưu trước khi thay bản đang hoạt động.
