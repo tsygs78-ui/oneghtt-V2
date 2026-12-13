@@ -117,8 +117,8 @@ app.use(express.urlencoded({extended:false}));
 app.use(session({
   store:new SQLiteStore({db:"sessions.sqlite",dir:DATA_DIR}),
   secret:process.env.SESSION_SECRET || "CHANGE_THIS_SESSION_SECRET_BEFORE_DEPLOY",
-  resave:false, saveUninitialized:false,
-  cookie:{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",maxAge:7*24*60*60*1000}
+  resave:false, saveUninitialized:false, rolling:true,
+  cookie:{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",maxAge:30*24*60*60*1000}
 }));
 app.use("/api", rateLimit({windowMs:15*60*1000, limit:300, standardHeaders:true, legacyHeaders:false}));
 app.use(express.static(path.join(__dirname,"public")));
