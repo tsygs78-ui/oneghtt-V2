@@ -14,6 +14,11 @@ const app = express();
 // Render chạy sau reverse proxy: cần tin cậy proxy để cookie secure hoạt động đúng.
 app.set("trust proxy", 1);
 const PORT = process.env.PORT || 3000;
+const SESSION_SECRET = process.env.SESSION_SECRET || (process.env.NODE_ENV === "production" ? "" : "onnightt-local-development-secret-change-me");
+if (process.env.NODE_ENV === "production" && SESSION_SECRET.length < 32) {
+  throw new Error("SESSION_SECRET phải được cấu hình riêng và có ít nhất 32 ký tự trong môi trường production.");
+}
+if (!SESSION_SECRET) throw new Error("Thiếu SESSION_SECRET. Hãy cấu hình khóa bí mật ổn định trước khi chạy.");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const db = new Database(path.join(DATA_DIR, "onnightt.sqlite"));
@@ -114,17 +119,22 @@ function asAmount(v) {
 app.use(helmet({contentSecurityPolicy:false}));
 app.use(express.json({limit:"1mb"}));
 app.use(express.urlencoded({extended:false}));
-const sessionSecret = String(process.env.SESSION_SECRET || "").trim();
-if (process.env.NODE_ENV === "production" && sessionSecret.length < 32) {
-  throw new Error("SESSION_SECRET phải được cấu hình riêng và có ít nhất 32 ký tự trong môi trường production.");
-}
 app.use(session({
   store:new SQLiteStore({db:"sessions.sqlite",dir:DATA_DIR}),
-  secret:sessionSecret || "development-only-session-secret-change-me-32chars",
+  secret:SESSION_SECRET,
   resave:false, saveUninitialized:false, rolling:true,
   cookie:{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",maxAge:30*24*60*60*1000}
 }));
 app.use("/api", rateLimit({windowMs:15*60*1000, limit:300, standardHeaders:true, legacyHeaders:false}));
+// Bảo vệ trực tiếp cả trang HTML Admin, không chỉ dựa vào guard phía trình duyệt.
+app.use((req,res,next)=>{
+  if(/^\/admin(?:-[a-z0-9-]+)?\.html$/i.test(req.path)){
+    const u=currentUser(req);
+    if(!u) return res.redirect(302,"/login.html");
+    if(u.role!=="admin" || u.locked || u.frozen) return res.redirect(302,"/home.html");
+  }
+  next();
+});
 app.use(express.static(path.join(__dirname,"public")));
 const uploadDir=path.join(DATA_DIR,"uploads"); fs.mkdirSync(uploadDir,{recursive:true});
 app.use("/uploads",express.static(uploadDir));
@@ -390,7 +400,6 @@ app.post("/api/admin/request/:id",requireAdmin,(req,res)=>{
       const r=db.prepare("SELECT * FROM requests WHERE id=?").get(id); if(!r) throw new Error("Không tìm thấy yêu cầu.");
       if(r.status!=="pending") throw new Error("Yêu cầu đã được xử lý.");
       const u=db.prepare("SELECT * FROM users WHERE id=?").get(r.user_id);
-      if(r.kind!=="withdraw") throw new Error("Chỉ hỗ trợ xử lý yêu cầu rút tiền.");
       if(action==="reject") db.prepare("UPDATE requests SET status='rejected',admin_note=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").run(adminNote,id);
       else if(action==="paid" && r.kind==="withdraw") {
         if(u.money_balance<r.amount) throw new Error("Ví tiền không đủ tại thời điểm xác nhận chuyển.");
