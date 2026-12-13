@@ -577,3 +577,49 @@ main[data-page="admin"] .admin-link small{font-size:9px;font-weight:500}
 .auth-page .auth-form input:focus{border-color:#70eaff!important;box-shadow:0 0 0 2px #2bd4f52a,inset 0 2px 6px #0008!important}
 .auth-page .auth-submit{min-height:43px;border-radius:7px;box-shadow:0 5px 0 #06415a,0 10px 18px #0008,inset 0 1px #ffffff80;font-size:10px;letter-spacing:.7px}
 @media(max-width:650px){.vote-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.vote-summary-card>summary{padding:7px;min-height:55px}.vote-summary-name{font-size:9px}.vote-summary-total{font-size:11px}.vote-summary-count{font-size:8px}.choice-grid{gap:5px}.choice-grid .choice{min-height:76px!important;padding:5px 2px!important}.choice-grid .choice-art{width:31px;height:31px}.choice-grid .choice-art b{font-size:21px}.choice-grid .choice>b{font-size:8px}main[data-page="admin"] .admin-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}main[data-page="admin"] .admin-link{min-height:74px;padding:8px;gap:7px}main[data-page="admin"] .admin-link>div{font-size:10px}main[data-page="admin"] .admin-link small{font-size:8px}.auth-shell-static .auth-form{padding:18px 14px 16px}}
+
+
+/* ONE NIGHT identity + refined navigation and account header */
+:root{scroll-behavior:smooth}
+body{ -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility }
+.brand{display:inline-flex;align-items:center;gap:8px;letter-spacing:0;font-size:clamp(15px,2.2vw,20px);white-space:nowrap;text-shadow:0 2px 16px #29d8f455}
+.brand-name{font-family:Georgia,'Times New Roman',serif;font-weight:900;letter-spacing:.035em;color:#f5fbff;text-shadow:0 1px 0 #8eefff,0 0 12px #29c9ed55,0 0 25px #138bbd35}
+.brand i{font-style:normal;font-size:12px;color:#72eaff;text-shadow:0 0 12px #19d5e8}
+.auth-wordmark{display:flex;align-items:center;justify-content:center;gap:8px;letter-spacing:0!important;font-size:clamp(17px,4vw,21px)!important}
+.auth-wordmark .brand-crown{color:#77e9ff;text-shadow:0 0 14px #20c9ed}
+.auth-wordmark .brand-name{letter-spacing:.025em}
+header .brand:focus-visible,.bottom-nav a:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #62e7ff;outline-offset:3px}
+.bottom-nav a{transition:color .2s ease,background .2s ease,transform .2s ease; -webkit-tap-highlight-color:transparent}
+.bottom-nav a:active,.btn:active,button:active{transform:translateY(1px) scale(.985)}
+.panel,.card,.account-section,.admin-link{transition:border-color .22s ease,box-shadow .22s ease,transform .22s ease}
+.account-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,.72fr);align-items:center;gap:14px;padding:16px 18px;border-color:#28617d;background:linear-gradient(125deg,#102b42 0%,#0a1b2b 58%,#0b2b3a 100%);box-shadow:0 14px 34px #0005,inset 0 1px #ffffff12;position:relative;overflow:hidden}
+.account-hero:after{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,#72edff,#168cf0,transparent)}
+.account-identity{display:flex;align-items:center;gap:12px;min-width:0}
+.account-avatar{flex:0 0 48px;width:48px;height:48px;border:1px solid #3985a4;background:linear-gradient(145deg,#1c5874,#10273b);box-shadow:0 7px 18px #0005,inset 0 1px #ffffff25;color:#9aeeff}
+.account-hero-copy{min-width:0}
+.account-hero-copy h2{font-size:clamp(15px,2.2vw,19px)!important;line-height:1.25;overflow-wrap:anywhere;margin:5px 0 3px}
+.account-hero-copy small{font-size:10px;line-height:1.4}
+.account-balance{min-width:0;margin:0;padding:11px 13px;border:1px solid #2a6078;border-radius:13px;background:linear-gradient(145deg,#0a2538,#071522);box-shadow:inset 0 1px #ffffff10}
+.balance-label{display:flex;align-items:center;gap:7px}
+.balance-label small{font-size:9px;font-weight:900;letter-spacing:1.2px;color:#9fc4d5}
+.balance-dot{width:7px;height:7px;border-radius:50%;background:#3de4c0;box-shadow:0 0 10px #3de4c0}
+.account-balance b{display:block;font-size:clamp(21px,3vw,27px)!important;line-height:1.2;margin:4px 0;color:#e8fbff;letter-spacing:.2px;text-shadow:0 0 15px #2ad5ef28;overflow-wrap:anywhere}
+.account-balance #moneyBalance{display:block;font-size:10px;line-height:1.4}
+.account-balance .balance-refresh{margin-top:8px;min-height:31px;padding:6px 10px;border-radius:8px;font-size:10px}
+.account-menu{scroll-margin-top:82px}
+.account-section summary{transition:background .18s ease,color .18s ease}
+.account-section summary:active{background:#12324a}
+.account-section[open]{box-shadow:0 12px 28px #0005,0 0 0 1px #38bad744}
+@media(max-width:650px){
+ .brand{font-size:15px;gap:6px;letter-spacing:0}
+ .account-hero{grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}
+ .account-identity{gap:9px}
+ .account-avatar{width:40px;height:40px;flex-basis:40px;font-size:20px}
+ .account-hero-copy h2{font-size:15px!important}
+ .account-balance{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:2px;padding:9px 11px}
+ .account-balance .balance-label{grid-column:1/-1}
+ .account-balance b{font-size:22px!important;margin:2px 0}
+ .account-balance #moneyBalance{grid-column:1;grid-row:3}
+ .account-balance .balance-refresh{grid-column:2;grid-row:2/4;margin:0;white-space:nowrap}
+}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
