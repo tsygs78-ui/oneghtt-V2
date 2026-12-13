@@ -114,9 +114,13 @@ function asAmount(v) {
 app.use(helmet({contentSecurityPolicy:false}));
 app.use(express.json({limit:"1mb"}));
 app.use(express.urlencoded({extended:false}));
+const sessionSecret = String(process.env.SESSION_SECRET || "").trim();
+if (process.env.NODE_ENV === "production" && sessionSecret.length < 32) {
+  throw new Error("SESSION_SECRET phải được cấu hình riêng và có ít nhất 32 ký tự trong môi trường production.");
+}
 app.use(session({
   store:new SQLiteStore({db:"sessions.sqlite",dir:DATA_DIR}),
-  secret:process.env.SESSION_SECRET || "CHANGE_THIS_SESSION_SECRET_BEFORE_DEPLOY",
+  secret:sessionSecret || "development-only-session-secret-change-me-32chars",
   resave:false, saveUninitialized:false, rolling:true,
   cookie:{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",maxAge:30*24*60*60*1000}
 }));
@@ -386,10 +390,9 @@ app.post("/api/admin/request/:id",requireAdmin,(req,res)=>{
       const r=db.prepare("SELECT * FROM requests WHERE id=?").get(id); if(!r) throw new Error("Không tìm thấy yêu cầu.");
       if(r.status!=="pending") throw new Error("Yêu cầu đã được xử lý.");
       const u=db.prepare("SELECT * FROM users WHERE id=?").get(r.user_id);
+      if(r.kind!=="withdraw") throw new Error("Chỉ hỗ trợ xử lý yêu cầu rút tiền.");
       if(action==="reject") db.prepare("UPDATE requests SET status='rejected',admin_note=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").run(adminNote,id);
-      else if(action==="approve" && r.kind==="deposit") {
-        throw new Error("Chức năng nạp đã ngừng hoạt động; dữ liệu lịch sử cũ được giữ nguyên.");
-      } else if(action==="paid" && r.kind==="withdraw") {
+      else if(action==="paid" && r.kind==="withdraw") {
         if(u.money_balance<r.amount) throw new Error("Ví tiền không đủ tại thời điểm xác nhận chuyển.");
         const balance=u.money_balance-r.amount;
         db.prepare("UPDATE users SET money_balance=? WHERE id=?").run(balance,u.id);
