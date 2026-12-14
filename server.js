@@ -411,7 +411,7 @@ app.post("/api/admin/invite",requireAdmin,(req,res)=>{
   const code=requested || crypto.randomBytes(5).toString("hex").toUpperCase();
   const maxUses=Number(req.body.maxUses??1);
   const rawExpiry=String(req.body.expiresAt||"").trim();
-  const validDate=/^\\d{4}-\\d{2}-\\d{2}$/.test(rawExpiry)&&!Number.isNaN(Date.parse(rawExpiry+"T00:00:00Z"));
+  const validDate=/^\d{4}-\d{2}-\d{2}$/.test(rawExpiry)&&(()=>{const date=new Date(rawExpiry+"T00:00:00Z");return !Number.isNaN(date.getTime())&&date.toISOString().slice(0,10)===rawExpiry})();
   const expiresAt=rawExpiry&&validDate?rawExpiry+" 23:59:59":null;
   if(!/^[A-Z0-9_-]{3,24}$/.test(code)) return res.status(400).json({error:"Mã giới thiệu phải dài 3–24 ký tự, chỉ gồm chữ không dấu, số, _ hoặc -."});
   if(!Number.isSafeInteger(maxUses)||maxUses<1||maxUses>1000000) return res.status(400).json({error:"Số lượt sử dụng phải từ 1 đến 1.000.000."});
