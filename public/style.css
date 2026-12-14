@@ -648,3 +648,10 @@ header .brand:focus-visible,.bottom-nav a:focus-visible,button:focus-visible,a:f
 
 /* Make the Giao lưu – Tâm sự entry smaller and centered */
 .city-link-grid{grid-template-columns:minmax(0,300px);justify-content:center;max-width:300px;margin:10px auto 14px}.city-link-card{padding:9px 12px;gap:5px;min-height:0}.city-link-card h2{font-size:15px;margin:2px 0}.city-link-card p{font-size:11px;line-height:1.4;margin:2px 0}.city-link-card .btn{padding:7px 10px;font-size:11px;max-width:180px}.city-link-empty{font-size:10px}.city-link-icon{width:26px;height:26px;font-size:15px}
+
+/* Giao lưu – Tâm sự: exact desktop size requested */
+main[data-page="cities"]{width:min(1140px,96%)}
+main[data-page="cities"] .city-link-grid{display:grid;width:100%;max-width:1100px;grid-template-columns:minmax(0,1100px);justify-content:center;margin:14px auto 20px;box-sizing:border-box}
+main[data-page="cities"] .city-link-card{width:100%;height:315px;min-height:315px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:12px}
+@media(max-width:600px){main[data-page="cities"]{width:calc(100% - 20px)}main[data-page="cities"] .city-link-grid{width:100%;grid-template-columns:minmax(0,1fr)}main[data-page="cities"] .city-link-card{height:315px;min-height:315px;padding:18px}}
+.admin-contact-settings{margin-bottom:18px;border:1px solid #287d9f;background:linear-gradient(145deg,#102a3b,#0a1625)}
