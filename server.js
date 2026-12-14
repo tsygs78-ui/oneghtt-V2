@@ -97,6 +97,7 @@ const reconcileWallets = db.transaction(() => {
     const legacyPaidPoints = Math.floor((paidMap.get(Number(row.id)) || 0) / 1000);
     const points = Math.max(0, prior - legacyPaidPoints);
     update.run(points, points * 1000, row.id);
+    if (legacyPaidPoints > 0) logLedger(row.id, "points", "wallet_migration", -legacyPaidPoints, points, "Đối soát khoản rút đã thanh toán trước khi đồng bộ ví");
   }
   db.prepare("INSERT INTO app_settings(key,value) VALUES('wallet_v2_migration_done','1')").run();
 });
