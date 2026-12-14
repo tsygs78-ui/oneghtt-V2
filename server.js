@@ -85,12 +85,20 @@ if (!requestColumns.includes("reserved_points")) db.exec("ALTER TABLE requests A
 const noticeColumns = db.prepare("PRAGMA table_info(notices)").all().map(x=>x.name);
 if (!noticeColumns.includes("target_url")) db.exec("ALTER TABLE notices ADD COLUMN target_url TEXT NOT NULL DEFAULT ''");
 const reconcileWallets = db.transaction(() => {
+  const done = db.prepare("SELECT value FROM app_settings WHERE key='wallet_v2_migration_done'").get();
+  if (done?.value === "1") return;
   const rows = db.prepare("SELECT id,points_balance,money_balance FROM users").all();
+  const paidByUser = db.prepare("SELECT user_id,COALESCE(SUM(amount),0) AS total FROM requests WHERE kind='withdraw' AND status='paid' GROUP BY user_id").all();
+  const paidMap = new Map(paidByUser.map(x=>[Number(x.user_id),Number(x.total||0)]));
   const update = db.prepare("UPDATE users SET points_balance=?,money_balance=? WHERE id=?");
   for (const row of rows) {
-    const points = Math.max(Number(row.points_balance || 0), Math.floor(Math.max(0, Number(row.money_balance || 0)) / 1000));
+    const prior = Math.max(Number(row.points_balance || 0), Math.floor(Math.max(0, Number(row.money_balance || 0)) / 1000));
+    // Các yêu cầu rút đã thanh toán trước đây chỉ trừ money_balance, không trừ points_balance.
+    const legacyPaidPoints = Math.floor((paidMap.get(Number(row.id)) || 0) / 1000);
+    const points = Math.max(0, prior - legacyPaidPoints);
     update.run(points, points * 1000, row.id);
   }
+  db.prepare("INSERT INTO app_settings(key,value) VALUES('wallet_v2_migration_done','1')").run();
 });
 reconcileWallets();
 const reserveLegacyWithdrawals = db.transaction(() => {
