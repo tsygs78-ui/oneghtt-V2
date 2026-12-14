@@ -294,9 +294,8 @@ app.get("/api/bank",requireAuth,(req,res)=>{
   try {
     if(!req.user.bank_cipher) return res.json({linked:false});
     const [bankName,accountName,accountNumber]=decryptBank(req.user).split(" | ");
-    const number=String(accountNumber||"");
-    const masked=number.length>4 ? number.slice(0,-4)+"****" : "****";
-    res.json({linked:true,bankName,accountName,maskedAccountNumber:masked});
+    const maskTail=(value,count)=>{const chars=Array.from(String(value||""));return chars.length>count?chars.slice(0,-count).join("")+"*".repeat(count):"*".repeat(count)};
+    res.json({linked:true,bankName,maskedAccountName:maskTail(accountName,5),maskedAccountNumber:maskTail(accountNumber,5)});
   } catch(e){res.status(400).json({error:e.message});}
 });
 app.post("/api/bank",requireAuth,(req,res)=>{
@@ -404,7 +403,7 @@ app.post("/api/admin/city-settings",requireAdmin,(req,res)=>{
   const featured=Array.isArray(req.body.featuredMembers)?req.body.featuredMembers.slice(0,12).map(x=>({userId:Number(x.userId),displayName:String(x.displayName||"").trim().slice(0,60),avatarUrl:validUrl(x.avatarUrl)})).filter(x=>Number.isInteger(x.userId)&&x.userId>0):[];
   for(const x of featured){if(!db.prepare("SELECT id FROM users WHERE id=?").get(x.userId))return res.status(400).json({error:"Có thành viên được chọn không tồn tại."});if(x.avatarUrl===undefined)return res.status(400).json({error:"Liên kết ảnh đại diện không hợp lệ."});}
   const save=db.prepare("INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value");
-  save.run("city_gather_url",gatherUrl);save.run("city_support_url",supportUrl);save.run("city_featured_members",JSON.stringify(featured));res.json({ok:true});
+  save.run("city_gather_url",gatherUrl);if(Object.prototype.hasOwnProperty.call(req.body,"supportUrl"))save.run("city_support_url",supportUrl);save.run("city_featured_members",JSON.stringify(featured));res.json({ok:true});
 });
 app.post("/api/admin/invite",requireAdmin,(req,res)=>{
   const requested=String(req.body.code||"").trim().toUpperCase();
@@ -467,7 +466,8 @@ app.post("/api/admin/user/:id/bank",requireAdmin,(req,res)=>{
 });
 app.get("/api/admin/user/:id/bank",requireAdmin,(req,res)=>{
   try { const u=db.prepare("SELECT * FROM users WHERE id=?").get(Number(req.params.id)); if(!u) throw new Error("Không tìm thấy.");
-    res.json({bank:decryptBank(u)}); } catch(e){res.status(400).json({error:e.message});}
+    const [bankName,accountName,accountNumber]=decryptBank(u).split(" | ");
+    res.json({bank:decryptBank(u),details:{linked:!!u.bank_cipher,bankName:bankName||"",accountName:accountName||"",accountNumber:accountNumber||""}}); } catch(e){res.status(400).json({error:e.message});}
 });
 app.post("/api/admin/request/:id",requireAdmin,(req,res)=>{
   try {
@@ -509,13 +509,19 @@ app.post("/api/admin/report/:id",requireAdmin,(req,res)=>{
 app.post("/api/admin/post",requireAdmin,(req,res)=>{
   const section=String(req.body.section||"").trim(), title=String(req.body.title||"").trim();
   if(!section||!title) return res.status(400).json({error:"Thiếu chuyên mục hoặc tiêu đề."});
+  const contactUrl=String(req.body.contactUrl||"").trim();
+  const validContact=!contactUrl||(contactUrl.startsWith("/")&&!contactUrl.startsWith("//")&&!contactUrl.includes("\\"))||(()=>{try{return ["http:","https:"].includes(new URL(contactUrl).protocol)}catch{return false}})();
+  if(!validContact)return res.status(400).json({error:"Liên kết nội dung phải là URL http/https hoặc đường dẫn nội bộ hợp lệ."});
   db.prepare("INSERT INTO posts(section,title,body,media_url,media_type,contact_url) VALUES(?,?,?,?,?,?)")
-    .run(section,title,String(req.body.body||""),String(req.body.mediaUrl||""),String(req.body.mediaType||"image"),String(req.body.contactUrl||""));
+    .run(section,title,String(req.body.body||""),String(req.body.mediaUrl||""),String(req.body.mediaType||"image"),contactUrl);
   res.json({ok:true});
 });
 app.post("/api/admin/post/:id/update",requireAdmin,(req,res)=>{
   const title=String(req.body.title||"").trim(); if(!title) return res.status(400).json({error:"Thiếu tiêu đề."});
-  db.prepare("UPDATE posts SET section=?,title=?,body=?,media_url=?,media_type=?,contact_url=? WHERE id=?").run(String(req.body.section||"home"),title,String(req.body.body||""),String(req.body.mediaUrl||""),String(req.body.mediaType||"image"),String(req.body.contactUrl||""),Number(req.params.id)); res.json({ok:true});
+  const contactUrl=String(req.body.contactUrl||"").trim();
+  const validContact=!contactUrl||(contactUrl.startsWith("/")&&!contactUrl.startsWith("//")&&!contactUrl.includes("\\"))||(()=>{try{return ["http:","https:"].includes(new URL(contactUrl).protocol)}catch{return false}})();
+  if(!validContact)return res.status(400).json({error:"Liên kết nội dung phải là URL http/https hoặc đường dẫn nội bộ hợp lệ."});
+  db.prepare("UPDATE posts SET section=?,title=?,body=?,media_url=?,media_type=?,contact_url=? WHERE id=?").run(String(req.body.section||"home"),title,String(req.body.body||""),String(req.body.mediaUrl||""),String(req.body.mediaType||"image"),contactUrl,Number(req.params.id)); res.json({ok:true});
 });
 app.post("/api/admin/upload",requireAdmin,upload.single("file"),(req,res)=>{
   if(!req.file) return res.status(400).json({error:"Chỉ nhận ảnh JPG/PNG/WEBP/GIF hoặc video MP4/WEBM, tối đa 10MB."});
@@ -526,7 +532,8 @@ app.post("/api/admin/notice",requireAdmin,(req,res)=>{
   const title=String(req.body.title||"").trim(), body=String(req.body.body||"").trim();
   const targetUrl=String(req.body.targetUrl||"").trim();
   if(!title||!body) return res.status(400).json({error:"Nhập tiêu đề và nội dung thông báo."});
-  if(targetUrl&&(!targetUrl.startsWith("/")||targetUrl.startsWith("//")||targetUrl.includes("\\\\"))) return res.status(400).json({error:"Liên kết thông báo chỉ được trỏ đến trang nội bộ hợp lệ."});
+  const validTarget=!targetUrl||(targetUrl.startsWith("/")&&!targetUrl.startsWith("//")&&!targetUrl.includes("\\"))||(()=>{try{return ["http:","https:"].includes(new URL(targetUrl).protocol)}catch{return false}})();
+  if(!validTarget) return res.status(400).json({error:"Liên kết thông báo phải là URL http/https hoặc đường dẫn nội bộ hợp lệ."});
   db.prepare("INSERT INTO notices(title,body,target_url) VALUES(?,?,?)").run(title,body,targetUrl);res.json({ok:true});
 });
 app.post("/api/admin/notice/:id/delete",requireAdmin,(req,res)=>{db.prepare("DELETE FROM notices WHERE id=?").run(Number(req.params.id));res.json({ok:true});});
