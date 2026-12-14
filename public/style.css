@@ -645,3 +645,6 @@ header .brand:focus-visible,.bottom-nav a:focus-visible,button:focus-visible,a:f
 /* Compact centered community entry */
 .city-link-grid{grid-template-columns:minmax(0,420px);justify-content:center;margin:14px auto 18px}.city-link-card{align-items:center;text-align:center;gap:7px;padding:12px 16px;box-shadow:0 5px 0 #030d16,0 12px 22px #0006,inset 0 1px #ffffff20}.city-link-card .btn{max-width:220px}.city-link-icon{width:30px;height:30px;font-size:17px}
 .member-bank-detail{margin-top:10px}.member-bank-detail .item{border-color:#27789c}
+
+/* Make the Giao lưu – Tâm sự entry smaller and centered */
+.city-link-grid{grid-template-columns:minmax(0,300px);justify-content:center;max-width:300px;margin:10px auto 14px}.city-link-card{padding:9px 12px;gap:5px;min-height:0}.city-link-card h2{font-size:15px;margin:2px 0}.city-link-card p{font-size:11px;line-height:1.4;margin:2px 0}.city-link-card .btn{padding:7px 10px;font-size:11px;max-width:180px}.city-link-empty{font-size:10px}.city-link-icon{width:26px;height:26px;font-size:15px}
