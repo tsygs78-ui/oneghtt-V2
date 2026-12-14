@@ -510,7 +510,7 @@ app.post("/api/admin/post",requireAdmin,(req,res)=>{
   const section=String(req.body.section||"").trim(), title=String(req.body.title||"").trim();
   if(!section||!title) return res.status(400).json({error:"Thiếu chuyên mục hoặc tiêu đề."});
   const contactUrl=String(req.body.contactUrl||"").trim();
-  const validContact=!contactUrl||(contactUrl.startsWith("/")&&!contactUrl.startsWith("//")&&!contactUrl.includes("\\\\"))||(()=>{try{return ["http:","https:"].includes(new URL(contactUrl).protocol)}catch{return false}})();
+  const validContact=!contactUrl||(contactUrl.startsWith("/")&&!contactUrl.startsWith("//")&&!contactUrl.includes("\\"))||(()=>{try{return ["http:","https:"].includes(new URL(contactUrl).protocol)}catch{return false}})();
   if(!validContact)return res.status(400).json({error:"Liên kết nội dung phải là URL http/https hoặc đường dẫn nội bộ hợp lệ."});
   db.prepare("INSERT INTO posts(section,title,body,media_url,media_type,contact_url) VALUES(?,?,?,?,?,?)")
     .run(section,title,String(req.body.body||""),String(req.body.mediaUrl||""),String(req.body.mediaType||"image"),contactUrl);
@@ -519,7 +519,7 @@ app.post("/api/admin/post",requireAdmin,(req,res)=>{
 app.post("/api/admin/post/:id/update",requireAdmin,(req,res)=>{
   const title=String(req.body.title||"").trim(); if(!title) return res.status(400).json({error:"Thiếu tiêu đề."});
   const contactUrl=String(req.body.contactUrl||"").trim();
-  const validContact=!contactUrl||(contactUrl.startsWith("/")&&!contactUrl.startsWith("//")&&!contactUrl.includes("\\\\"))||(()=>{try{return ["http:","https:"].includes(new URL(contactUrl).protocol)}catch{return false}})();
+  const validContact=!contactUrl||(contactUrl.startsWith("/")&&!contactUrl.startsWith("//")&&!contactUrl.includes("\\"))||(()=>{try{return ["http:","https:"].includes(new URL(contactUrl).protocol)}catch{return false}})();
   if(!validContact)return res.status(400).json({error:"Liên kết nội dung phải là URL http/https hoặc đường dẫn nội bộ hợp lệ."});
   db.prepare("UPDATE posts SET section=?,title=?,body=?,media_url=?,media_type=?,contact_url=? WHERE id=?").run(String(req.body.section||"home"),title,String(req.body.body||""),String(req.body.mediaUrl||""),String(req.body.mediaType||"image"),contactUrl,Number(req.params.id)); res.json({ok:true});
 });
@@ -532,7 +532,7 @@ app.post("/api/admin/notice",requireAdmin,(req,res)=>{
   const title=String(req.body.title||"").trim(), body=String(req.body.body||"").trim();
   const targetUrl=String(req.body.targetUrl||"").trim();
   if(!title||!body) return res.status(400).json({error:"Nhập tiêu đề và nội dung thông báo."});
-  const validTarget=!targetUrl||(targetUrl.startsWith("/")&&!targetUrl.startsWith("//")&&!targetUrl.includes("\\\\"))||(()=>{try{return ["http:","https:"].includes(new URL(targetUrl).protocol)}catch{return false}})();
+  const validTarget=!targetUrl||(targetUrl.startsWith("/")&&!targetUrl.startsWith("//")&&!targetUrl.includes("\\"))||(()=>{try{return ["http:","https:"].includes(new URL(targetUrl).protocol)}catch{return false}})();
   if(!validTarget) return res.status(400).json({error:"Liên kết thông báo phải là URL http/https hoặc đường dẫn nội bộ hợp lệ."});
   db.prepare("INSERT INTO notices(title,body,target_url) VALUES(?,?,?)").run(title,body,targetUrl);res.json({ok:true});
 });
