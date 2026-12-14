@@ -64,7 +64,13 @@ CREATE TABLE IF NOT EXISTS posts (
 );
 CREATE TABLE IF NOT EXISTS notices (
  id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, body TEXT NOT NULL,
- active INTEGER NOT NULL DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+ target_url TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS notice_reads (
+ user_id INTEGER NOT NULL, notice_id INTEGER NOT NULL, read_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(user_id,notice_id),
+ FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+ FOREIGN KEY(notice_id) REFERENCES notices(id) ON DELETE CASCADE
 );
 CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
 `);
@@ -72,7 +78,42 @@ CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NU
 const inviteColumns = db.prepare("PRAGMA table_info(invites)").all().map(x=>x.name);
 if (!inviteColumns.includes("max_uses")) db.exec("ALTER TABLE invites ADD COLUMN max_uses INTEGER NOT NULL DEFAULT 1");
 if (!inviteColumns.includes("used_count")) db.exec("ALTER TABLE invites ADD COLUMN used_count INTEGER NOT NULL DEFAULT 0");
+if (!inviteColumns.includes("expires_at")) db.exec("ALTER TABLE invites ADD COLUMN expires_at TEXT");
 db.exec("UPDATE invites SET used_count=1 WHERE used_by IS NOT NULL AND used_count=0");
+const requestColumns = db.prepare("PRAGMA table_info(requests)").all().map(x=>x.name);
+if (!requestColumns.includes("reserved_points")) db.exec("ALTER TABLE requests ADD COLUMN reserved_points INTEGER NOT NULL DEFAULT 0");
+const noticeColumns = db.prepare("PRAGMA table_info(notices)").all().map(x=>x.name);
+if (!noticeColumns.includes("target_url")) db.exec("ALTER TABLE notices ADD COLUMN target_url TEXT NOT NULL DEFAULT ''");
+const reconcileWallets = db.transaction(() => {
+  const rows = db.prepare("SELECT id,points_balance,money_balance FROM users").all();
+  const update = db.prepare("UPDATE users SET points_balance=?,money_balance=? WHERE id=?");
+  for (const row of rows) {
+    const points = Math.max(Number(row.points_balance || 0), Math.floor(Math.max(0, Number(row.money_balance || 0)) / 1000));
+    update.run(points, points * 1000, row.id);
+  }
+});
+reconcileWallets();
+const reserveLegacyWithdrawals = db.transaction(() => {
+  const pending = db.prepare("SELECT * FROM requests WHERE kind='withdraw' AND status='pending' AND reserved_points=0 ORDER BY id").all();
+  for (const request of pending) {
+    const amount = Number(request.amount || 0);
+    if (!Number.isSafeInteger(amount) || amount <= 0 || amount % 1000 !== 0) {
+      db.prepare("UPDATE requests SET admin_note=? WHERE id=?").run("Yêu cầu cũ cần Admin rà soát số tiền và số điểm giữ.", request.id);
+      continue;
+    }
+    const points = amount / 1000;
+    const user = db.prepare("SELECT points_balance FROM users WHERE id=?").get(request.user_id);
+    if (!user || Number(user.points_balance) < points) {
+      db.prepare("UPDATE requests SET admin_note=? WHERE id=?").run("Yêu cầu cũ chưa thể tự giữ điểm do số dư khả dụng không đủ; Admin cần rà soát.", request.id);
+      continue;
+    }
+    const balance = Number(user.points_balance) - points;
+    db.prepare("UPDATE users SET points_balance=?,money_balance=? WHERE id=?").run(balance, balance * 1000, request.user_id);
+    db.prepare("UPDATE requests SET reserved_points=? WHERE id=?").run(points, request.id);
+    logLedger(request.user_id, "points", "withdraw_hold", -points, balance, "Giữ điểm cho yêu cầu rút cũ #" + request.id);
+  }
+});
+reserveLegacyWithdrawals();
 
 const keyHex = process.env.BANK_ENCRYPTION_KEY || "";
 function bankKey() {
@@ -158,14 +199,16 @@ app.post("/api/register",(req,res)=>{
     const password=String(req.body.password||"");
     const code=String(req.body.inviteCode||"").trim().toUpperCase();
     if(!/^[a-zA-Z0-9_]{3,24}$/.test(username)) throw new Error("Tên đăng nhập 3–24 ký tự, chỉ gồm chữ, số và _.");
+    if(!/^[A-Z0-9_-]{3,24}$/.test(code)) throw new Error("Mã giới thiệu phải dài 3–24 ký tự, chỉ gồm chữ, số, _ hoặc -.");
     if(password.length<5) throw new Error("Mật khẩu phải có ít nhất 5 ký tự (chữ hoặc số đều được).");
     const createMember=db.transaction(()=>{
-      const invite=db.prepare("SELECT * FROM invites WHERE code=?").get(code);
-      if(!invite || Number(invite.used_count||0)>=Number(invite.max_uses||1)) throw new Error("Mã giới thiệu không hợp lệ hoặc đã hết lượt sử dụng.");
+      const invite=db.prepare("SELECT * FROM invites WHERE code=? AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP)").get(code);
+      if(!invite || Number(invite.used_count||0)>=Number(invite.max_uses||1)) throw new Error("Mã giới thiệu không hợp lệ, đã hết hạn hoặc hết lượt sử dụng.");
       const info=db.prepare("INSERT INTO users(username,email,password_hash) VALUES(?,?,?)")
         .run(username,email,bcrypt.hashSync(password,12));
-      db.prepare("UPDATE invites SET used_by=COALESCE(used_by,?),used_at=COALESCE(used_at,CURRENT_TIMESTAMP),used_count=used_count+1 WHERE id=? AND used_count<max_uses")
+      const used=db.prepare("UPDATE invites SET used_by=COALESCE(used_by,?),used_at=COALESCE(used_at,CURRENT_TIMESTAMP),used_count=used_count+1 WHERE id=? AND used_count<max_uses AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP)")
         .run(info.lastInsertRowid,invite.id);
+      if(used.changes!==1) throw new Error("Mã giới thiệu vừa hết hạn hoặc hết lượt sử dụng. Vui lòng thử mã khác.");
       return info;
     });
     const info=createMember();
@@ -222,8 +265,16 @@ app.get("/api/content",(req,res)=>{
     posts:db.prepare("SELECT * FROM posts WHERE active=1 ORDER BY id DESC").all(),
     supportContactUrl:process.env.SUPPORT_CONTACT_URL || "",
     cityConfig:(()=>{const get=k=>db.prepare("SELECT value FROM app_settings WHERE key=?").get(k)?.value||"";let featured=[];try{featured=JSON.parse(get("city_featured_members")||"[]")}catch{};const members=featured.map(x=>{const u=db.prepare("SELECT id,username FROM users WHERE id=? AND locked=0 AND frozen=0").get(Number(x.userId));return u?{id:u.id,username:u.username,displayName:String(x.displayName||u.username),avatarUrl:String(x.avatarUrl||"")}:null}).filter(Boolean);return {gatherUrl:get("city_gather_url"),supportUrl:get("city_support_url")||process.env.SUPPORT_CONTACT_URL||"",featuredMembers:members};})(),
-    notices:db.prepare("SELECT * FROM notices WHERE active=1 ORDER BY id DESC").all()
+    notices:db.prepare("SELECT n.*,CASE WHEN nr.notice_id IS NULL THEN 0 ELSE 1 END AS is_read FROM notices n LEFT JOIN notice_reads nr ON nr.notice_id=n.id AND nr.user_id=? WHERE n.active=1 ORDER BY n.id DESC").all(currentUser(req)?.id||-1)
   });
+});
+app.get("/api/notice/:id",requireAuth,(req,res)=>{
+  const id=Number(req.params.id);
+  if(!Number.isSafeInteger(id)||id<1) return res.status(400).json({error:"Thông báo không hợp lệ."});
+  const notice=db.prepare("SELECT * FROM notices WHERE id=? AND active=1").get(id);
+  if(!notice) return res.status(404).json({error:"Không tìm thấy thông báo."});
+  db.prepare("INSERT OR IGNORE INTO notice_reads(user_id,notice_id) VALUES(?,?)").run(req.user.id,id);
+  res.json({notice});
 });
 app.get("/api/history",requireAuth,(req,res)=>{
   res.json({ledger:db.prepare("SELECT * FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id),
@@ -254,12 +305,22 @@ app.post("/api/request",requireAuth,(req,res)=>{
     const kind=String(req.body.kind||"");
     const amount=asAmount(req.body.amount);
     if(kind!=="withdraw") throw new Error("Hiện chỉ hỗ trợ yêu cầu rút tiền.");
-    if(amount<100000) throw new Error("Số tiền rút tối thiểu là 100.000 VNĐ (100 điểm).");
-    if(kind==="withdraw" && !req.user.bank_cipher) throw new Error("Bạn cần liên kết ngân hàng trước khi yêu cầu rút.");
-    if(kind==="withdraw" && req.user.money_balance<amount) throw new Error("Ví tiền không đủ.");
-    const r=db.prepare("INSERT INTO requests(user_id,kind,amount,note) VALUES(?,?,?,?)")
-      .run(req.user.id,kind,amount,String(req.body.note||"").slice(0,300));
-    res.json({ok:true,id:r.lastInsertRowid});
+    if(amount<100000) throw new Error("Số tiền rút tối thiểu là 100.000 VNĐ.");
+    if(amount%1000!==0) throw new Error("Số tiền rút phải chia hết cho 1.000 VNĐ.");
+    const points=amount/1000;
+    const tx=db.transaction(()=>{
+      const user=db.prepare("SELECT * FROM users WHERE id=?").get(req.user.id);
+      if(!user || !user.bank_cipher) throw new Error("Bạn cần liên kết ngân hàng trước khi yêu cầu rút.");
+      if(Number(user.points_balance)<points) throw new Error("Số dư khả dụng không đủ.");
+      const balance=Number(user.points_balance)-points;
+      db.prepare("UPDATE users SET points_balance=?,money_balance=? WHERE id=?").run(balance,balance*1000,user.id);
+      const result=db.prepare("INSERT INTO requests(user_id,kind,amount,note,reserved_points) VALUES(?,?,?,?,?)")
+        .run(user.id,kind,amount,String(req.body.note||"").slice(0,300),points);
+      logLedger(user.id,"points","withdraw_hold",-points,balance,"Giữ điểm cho yêu cầu rút #" + result.lastInsertRowid);
+      return result.lastInsertRowid;
+    });
+    const id=tx.immediate();
+    res.json({ok:true,id});
   }catch(e){res.status(400).json({error:e.message});}
 });
 function readVoteConfig(){
@@ -299,7 +360,7 @@ app.post("/api/vote",requireAuth,(req,res)=>{
       const u=db.prepare("SELECT * FROM users WHERE id=?").get(req.user.id);
       if(u.points_balance<points) throw new Error("Không đủ điểm khả dụng.");
       const balance=u.points_balance-points;
-      db.prepare("UPDATE users SET points_balance=? WHERE id=?").run(balance,u.id);
+      db.prepare("UPDATE users SET points_balance=?,money_balance=? WHERE id=?").run(balance,balance*1000,u.id);
       db.prepare("INSERT INTO votes(user_id,vote_group,choice,amount_vnd,points_spent) VALUES(?,?,?,?,?)").run(u.id,group,choice,amount,points);
       logLedger(u.id,"points","vote",-points,balance,`Vote nhóm ${group} - ${choice}`);
     });
@@ -340,11 +401,16 @@ app.post("/api/admin/invite",requireAdmin,(req,res)=>{
   const requested=String(req.body.code||"").trim().toUpperCase();
   const code=requested || crypto.randomBytes(5).toString("hex").toUpperCase();
   const maxUses=Number(req.body.maxUses??1);
+  const rawExpiry=String(req.body.expiresAt||"").trim();
+  const validDate=/^\\d{4}-\\d{2}-\\d{2}$/.test(rawExpiry)&&!Number.isNaN(Date.parse(rawExpiry+"T00:00:00Z"));
+  const expiresAt=rawExpiry&&validDate?rawExpiry+" 23:59:59":null;
   if(!/^[A-Z0-9_-]{3,24}$/.test(code)) return res.status(400).json({error:"Mã giới thiệu phải dài 3–24 ký tự, chỉ gồm chữ không dấu, số, _ hoặc -."});
   if(!Number.isSafeInteger(maxUses)||maxUses<1||maxUses>1000000) return res.status(400).json({error:"Số lượt sử dụng phải từ 1 đến 1.000.000."});
+  if(rawExpiry&&!expiresAt) return res.status(400).json({error:"Ngày hết hạn không hợp lệ."});
+  if(expiresAt&&expiresAt<=new Date().toISOString().slice(0,10)+" 00:00:00") return res.status(400).json({error:"Ngày hết hạn phải từ hôm nay trở đi."});
   try {
-    db.prepare("INSERT INTO invites(code,created_by,max_uses,used_count) VALUES(?,?,?,0)").run(code,req.user.id,maxUses);
-    res.json({ok:true,code,maxUses});
+    db.prepare("INSERT INTO invites(code,created_by,max_uses,used_count,expires_at) VALUES(?,?,?,0,?)").run(code,req.user.id,maxUses,expiresAt);
+    res.json({ok:true,code,maxUses,expiresAt});
   } catch(e) { res.status(400).json({error:e.message.includes("UNIQUE")?"Mã giới thiệu này đã tồn tại. Hãy chọn mã khác.":"Không tạo được mã giới thiệu."}); }
 });
 app.patch("/api/admin/invite/:id",requireAdmin,(req,res)=>{
@@ -369,15 +435,16 @@ app.post("/api/admin/user/:id/status",requireAdmin,(req,res)=>{
 });
 app.post("/api/admin/user/:id/balance",requireAdmin,(req,res)=>{
   try {
-    const id=Number(req.params.id), wallet=String(req.body.wallet||""), delta=Number(req.body.delta), note=String(req.body.note||"Admin điều chỉnh");
+    const id=Number(req.params.id), wallet=String(req.body.wallet||"points"), delta=Number(req.body.delta), note=String(req.body.note||"Admin điều chỉnh");
     if(!["money","points"].includes(wallet)||!Number.isSafeInteger(delta)||delta===0||Math.abs(delta)>1000000000) throw new Error("Thông tin điều chỉnh không hợp lệ.");
-    const col=wallet==="money"?"money_balance":"points_balance";
+    if(wallet==="money"&&delta%1000!==0) throw new Error("Điều chỉnh theo VNĐ phải chia hết cho 1.000.");
+    const deltaPoints=wallet==="money"?delta/1000:delta;
     const tx=db.transaction(()=>{
       const u=db.prepare("SELECT * FROM users WHERE id=?").get(id); if(!u) throw new Error("Không tìm thấy thành viên.");
-      const next=u[col]+delta; if(next<0) throw new Error("Số dư không được âm.");
-      db.prepare(`UPDATE users SET ${col}=? WHERE id=?`).run(next,id);
-      logLedger(id,wallet,"admin_adjust",delta,next,note);
-    }); tx(); res.json({ok:true});
+      const next=Number(u.points_balance)+deltaPoints; if(next<0) throw new Error("Số dư khả dụng không được âm.");
+      db.prepare("UPDATE users SET points_balance=?,money_balance=? WHERE id=?").run(next,next*1000,id);
+      logLedger(id,"points","admin_adjust",deltaPoints,next,note+(wallet==="money"?" (quy đổi từ VNĐ)":""));
+    }); tx.immediate(); res.json({ok:true});
   }catch(e){res.status(400).json({error:e.message});}
 });
 app.post("/api/admin/user/:id/bank",requireAdmin,(req,res)=>{
@@ -396,19 +463,35 @@ app.get("/api/admin/user/:id/bank",requireAdmin,(req,res)=>{
 app.post("/api/admin/request/:id",requireAdmin,(req,res)=>{
   try {
     const id=Number(req.params.id), action=String(req.body.action||""), adminNote=String(req.body.adminNote||"");
+    if(!Number.isSafeInteger(id)||id<1) throw new Error("Mã yêu cầu không hợp lệ.");
     const tx=db.transaction(()=>{
       const r=db.prepare("SELECT * FROM requests WHERE id=?").get(id); if(!r) throw new Error("Không tìm thấy yêu cầu.");
       if(r.status!=="pending") throw new Error("Yêu cầu đã được xử lý.");
       const u=db.prepare("SELECT * FROM users WHERE id=?").get(r.user_id);
-      if(action==="reject") db.prepare("UPDATE requests SET status='rejected',admin_note=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").run(adminNote,id);
-      else if(action==="paid" && r.kind==="withdraw") {
-        if(u.money_balance<r.amount) throw new Error("Ví tiền không đủ tại thời điểm xác nhận chuyển.");
-        const balance=u.money_balance-r.amount;
-        db.prepare("UPDATE users SET money_balance=? WHERE id=?").run(balance,u.id);
-        logLedger(u.id,"money","withdraw_paid",-r.amount,balance,"Admin xác nhận đã chuyển #"+id);
-        db.prepare("UPDATE requests SET status='paid',admin_note=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").run(adminNote,id);
+      if(!u) throw new Error("Không tìm thấy tài khoản thành viên.");
+      const reserved=Math.max(0,Number(r.reserved_points||0));
+      if(action==="reject") {
+        if(reserved>0) {
+          const balance=Number(u.points_balance)+reserved;
+          db.prepare("UPDATE users SET points_balance=?,money_balance=? WHERE id=?").run(balance,balance*1000,u.id);
+          logLedger(u.id,"points","withdraw_refund",reserved,balance,"Hoàn điểm yêu cầu rút bị từ chối #"+id);
+        }
+        db.prepare("UPDATE requests SET status='rejected',reserved_points=0,admin_note=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").run(adminNote,id);
+      } else if(action==="paid" && r.kind==="withdraw") {
+        if(reserved===0) {
+          const points=Number(r.amount)/1000;
+          if(!Number.isSafeInteger(points)||points<=0||Number(r.amount)%1000!==0) throw new Error("Yêu cầu cũ có số tiền không hợp lệ; cần rà soát thủ công.");
+          if(Number(u.points_balance)<points) throw new Error("Số dư khả dụng không đủ để xử lý yêu cầu rút cũ chưa giữ điểm.");
+          const balance=Number(u.points_balance)-points;
+          db.prepare("UPDATE users SET points_balance=?,money_balance=? WHERE id=?").run(balance,balance*1000,u.id);
+          logLedger(u.id,"points","withdraw_paid",-points,balance,"Admin xác nhận thanh toán yêu cầu rút cũ #"+id);
+        } else {
+          logLedger(u.id,"points","withdraw_paid",0,Number(u.points_balance),"Admin xác nhận đã thanh toán yêu cầu rút #" + id);
+        }
+        db.prepare("UPDATE requests SET status='paid',admin_note=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").run(adminNote,id);
       } else throw new Error("Thao tác không phù hợp với loại yêu cầu.");
-    }); tx(); res.json({ok:true});
+    });
+    tx.immediate(); res.json({ok:true});
   }catch(e){res.status(400).json({error:e.message});}
 });
 app.post("/api/admin/report/:id",requireAdmin,(req,res)=>{
@@ -432,8 +515,10 @@ app.post("/api/admin/upload",requireAdmin,upload.single("file"),(req,res)=>{
 app.post("/api/admin/post/:id/delete",requireAdmin,(req,res)=>{db.prepare("DELETE FROM posts WHERE id=?").run(Number(req.params.id));res.json({ok:true});});
 app.post("/api/admin/notice",requireAdmin,(req,res)=>{
   const title=String(req.body.title||"").trim(), body=String(req.body.body||"").trim();
+  const targetUrl=String(req.body.targetUrl||"").trim();
   if(!title||!body) return res.status(400).json({error:"Nhập tiêu đề và nội dung thông báo."});
-  db.prepare("INSERT INTO notices(title,body) VALUES(?,?)").run(title,body);res.json({ok:true});
+  if(targetUrl&&(!targetUrl.startsWith("/")||targetUrl.startsWith("//")||targetUrl.includes("\\\\"))) return res.status(400).json({error:"Liên kết thông báo chỉ được trỏ đến trang nội bộ hợp lệ."});
+  db.prepare("INSERT INTO notices(title,body,target_url) VALUES(?,?,?)").run(title,body,targetUrl);res.json({ok:true});
 });
 app.post("/api/admin/notice/:id/delete",requireAdmin,(req,res)=>{db.prepare("DELETE FROM notices WHERE id=?").run(Number(req.params.id));res.json({ok:true});});
 
