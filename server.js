@@ -326,7 +326,7 @@ app.post("/api/request",requireAuth,(req,res)=>{
     if(kind!=="withdraw") throw new Error("Hiện chỉ hỗ trợ yêu cầu rút tiền.");
     // Tỷ giá thống nhất: 1 điểm = 1.000 VNĐ.
     const points=asAmount(req.body.points!==undefined?req.body.points:req.body.amount);
-    if(points<100) throw new Error("Số điểm rút tối thiểu là 100 điểm (100.000 VNĐ).");
+    if(points<1000) throw new Error("Số điểm rút tối thiểu là 1.000 điểm (1.000.000 VNĐ).");
     const amount=points*1000;
     if(!Number.isSafeInteger(amount)) throw new Error("Số điểm rút vượt giới hạn cho phép.");
     const tx=db.transaction(()=>{
