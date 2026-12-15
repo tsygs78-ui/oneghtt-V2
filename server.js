@@ -192,12 +192,23 @@ app.use("/uploads",express.static(uploadDir));
 const upload=multer({storage:multer.diskStorage({destination:uploadDir,filename:(req,file,cb)=>cb(null,Date.now()+"-"+crypto.randomBytes(5).toString("hex")+path.extname(file.originalname).toLowerCase())}),limits:{fileSize:10*1024*1024},fileFilter:(req,file,cb)=>cb(null,/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm))$/.test(file.mimetype))});
 
 if(process.env.ADMIN_USERNAME && process.env.ADMIN_PASSWORD) {
-  const exists=db.prepare("SELECT id FROM users WHERE role='admin' LIMIT 1").get();
-  if(!exists) {
-    const hash=bcrypt.hashSync(process.env.ADMIN_PASSWORD,12);
-    db.prepare("INSERT INTO users(username,email,password_hash,role) VALUES(?,?,?,'admin')")
-      .run(process.env.ADMIN_USERNAME,process.env.ADMIN_EMAIL||"",hash);
-    console.log("Đã tạo tài khoản Admin ban đầu.");
+  // Đồng bộ quyền cho đúng tài khoản được cấu hình, kể cả khi tài khoản đã tồn tại.
+  const configuredAdmin=db.prepare("SELECT id, role FROM users WHERE username = ? COLLATE NOCASE LIMIT 1").get(process.env.ADMIN_USERNAME);
+  if(configuredAdmin) {
+    if(configuredAdmin.role !== "admin") {
+      db.prepare("UPDATE users SET role='admin' WHERE id=?").run(configuredAdmin.id);
+      console.log("Đã đồng bộ quyền Admin cho tài khoản ADMIN_USERNAME.");
+    }
+  } else {
+    const exists=db.prepare("SELECT id FROM users WHERE role='admin' LIMIT 1").get();
+    if(!exists) {
+      const hash=bcrypt.hashSync(process.env.ADMIN_PASSWORD,12);
+      db.prepare("INSERT INTO users(username,email,password_hash,role) VALUES(?,?,?,'admin')")
+        .run(process.env.ADMIN_USERNAME,process.env.ADMIN_EMAIL||"",hash);
+      console.log("Đã tạo tài khoản Admin ban đầu.");
+    } else {
+      console.warn("ADMIN_USERNAME chưa tồn tại; không tự tạo hoặc cấp quyền cho tài khoản khác.");
+    }
   }
 }
 
