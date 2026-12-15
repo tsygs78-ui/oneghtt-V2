@@ -323,20 +323,24 @@ app.post("/api/bank",requireAuth,(req,res)=>{
 app.post("/api/request",requireAuth,(req,res)=>{
   try {
     const kind=String(req.body.kind||"");
-    const amount=asAmount(req.body.amount);
     if(kind!=="withdraw") throw new Error("Hiện chỉ hỗ trợ yêu cầu rút tiền.");
-    if(amount<1000000) throw new Error("Số tiền rút tối thiểu là 1.000.000 VNĐ.");
-    if(amount%1000!==0) throw new Error("Số tiền rút phải chia hết cho 1.000 VNĐ.");
-    const points=amount/1000;
+    // Giao diện mới gửi số điểm; vẫn nhận amount VNĐ để tương thích các phiên bản cũ.
+    const points=req.body.points!==undefined?asAmount(req.body.points):null;
+    const amount=points!==null?points*1000:asAmount(req.body.amount);
+    const requestedPoints=points!==null?points:amount/1000;
+    if(!Number.isSafeInteger(amount)||amount>1000000000000) throw new Error("Số tiền rút không hợp lệ.");
+    if(requestedPoints<1000) throw new Error("Số điểm rút tối thiểu là 1.000 điểm (1.000.000 VNĐ).");
+    if(points===null&&amount%1000!==0) throw new Error("Số tiền rút phải chia hết cho 1.000 VNĐ.");
+    const pointsToHold=requestedPoints;
     const tx=db.transaction(()=>{
       const user=db.prepare("SELECT * FROM users WHERE id=?").get(req.user.id);
       if(!user || !user.bank_cipher) throw new Error("Bạn cần liên kết ngân hàng trước khi yêu cầu rút.");
-      if(Number(user.points_balance)<points) throw new Error("Số dư khả dụng không đủ.");
-      const balance=Number(user.points_balance)-points;
+      if(Number(user.points_balance)<pointsToHold) throw new Error("Số điểm khả dụng không đủ.");
+      const balance=Number(user.points_balance)-pointsToHold;
       db.prepare("UPDATE users SET points_balance=?,money_balance=? WHERE id=?").run(balance,balance*1000,user.id);
       const result=db.prepare("INSERT INTO requests(user_id,kind,amount,note,reserved_points) VALUES(?,?,?,?,?)")
-        .run(user.id,kind,amount,String(req.body.note||"").slice(0,300),points);
-      logLedger(user.id,"points","withdraw_hold",-points,balance,"Giữ điểm cho yêu cầu rút #" + result.lastInsertRowid);
+        .run(user.id,kind,amount,String(req.body.note||"").slice(0,300),pointsToHold);
+      logLedger(user.id,"points","withdraw_hold",-pointsToHold,balance,"Giữ điểm cho yêu cầu rút #" + result.lastInsertRowid);
       return result.lastInsertRowid;
     });
     const id=tx.immediate();
