@@ -5,7 +5,7 @@ const money=n=>Number(n||0).toLocaleString('vi-VN')+' VNĐ',pts=n=>Number(n||0).
 function formatVietnamDate(value){
  if(!value)return '';
  const raw=String(value).trim();
- const hasZone=/[zZ]$|[+-]\\d{2}:?\\d{2}$/.test(raw);
+ const hasZone=/[zZ]$|[+-]\d{2}:?\d{2}$/.test(raw);
  const normalized=hasZone?raw:raw.replace(' ','T')+'Z';
  const date=new Date(normalized);
  if(Number.isNaN(date.getTime()))return raw;
