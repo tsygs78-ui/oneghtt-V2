@@ -680,3 +680,28 @@ main[data-page="cities"] .city-link-card .city-link-icon{width:30px;height:30px;
   main[data-page="cities"] .city-link-grid{width:100%;max-width:420px;grid-template-columns:minmax(0,1fr)}
   main[data-page="cities"] .city-link-card{min-height:110px;height:auto;padding:10px 12px}
 }
+
+/* Withdrawal status modal and detailed member transaction history */
+.withdrawal-status-overlay{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;padding:18px;background:#020812d9;backdrop-filter:blur(9px)}
+.withdrawal-status-overlay.is-visible{display:flex}
+.withdrawal-status-dialog{width:min(440px,100%);max-height:min(88vh,720px);overflow:auto;padding:25px 22px;border:1px solid #32718f;border-radius:22px;text-align:center;background:linear-gradient(155deg,#123149,#091522 72%);box-shadow:0 25px 80px #000c,inset 0 1px #ffffff20;animation:withdrawal-pop .22s ease-out}
+.withdrawal-status-symbol{width:62px;height:62px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;font-size:34px;font-weight:950;background:#0d473e;border:1px solid #32d6a2;color:#7df4c9;box-shadow:0 0 25px #20d69a30}
+.withdrawal-status-dialog.is-rejected .withdrawal-status-symbol{background:#4b1d2b;border-color:#ff7189;color:#ff9cad;box-shadow:0 0 25px #ff526d30}
+.withdrawal-status-dialog h2{font-size:20px;line-height:1.3;margin:12px 0 8px}
+.withdrawal-status-amount{font-size:clamp(25px,7vw,34px);font-weight:950;color:#8deaff;margin:8px 0}
+.withdrawal-status-copy{color:#bfd2e1;font-size:13px}
+.withdrawal-admin-message{text-align:left;margin:17px 0;padding:13px;border:1px solid #2b5872;border-radius:12px;background:#061421}
+.withdrawal-admin-message b,.withdrawal-admin-history b{color:#8deaff;font-size:12px}
+.withdrawal-admin-message p,.withdrawal-admin-history p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:#eaf5ff}
+.withdrawal-status-dialog>.btn{width:100%;min-height:46px}
+.transaction-detail{display:grid;gap:6px}
+.transaction-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.history-status{display:inline-flex;padding:3px 8px;border-radius:99px;font-size:9px;font-weight:900;letter-spacing:.35px}
+.history-status-approved{color:#85f1c7;background:#0b3c32;border:1px solid #267b63}
+.history-status-rejected{color:#ff9cac;background:#451d2b;border:1px solid #8a4053}
+.history-status-pending{color:#ffdc83;background:#45371a;border:1px solid #92712d}
+.transaction-amount{font-size:19px;font-weight:900;color:#8deaff}
+.withdrawal-history-item>p{margin:2px 0;font-size:12px;color:#d0e1ed;overflow-wrap:anywhere}
+.withdrawal-admin-history{padding:10px 11px;border:1px solid #28556d;border-radius:10px;background:#071725}
+@keyframes withdrawal-pop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:480px){.withdrawal-status-dialog{padding:21px 16px;border-radius:18px}.withdrawal-status-dialog h2{font-size:18px}.transaction-heading{display:grid}.history-status{width:max-content}}
