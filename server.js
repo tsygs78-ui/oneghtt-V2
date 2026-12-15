@@ -171,10 +171,14 @@ app.use(helmet({contentSecurityPolicy:false}));
 app.use(express.json({limit:"1mb"}));
 app.use(express.urlencoded({extended:false}));
 app.use(session({
+  name:"onnightt.sid",
   store:new SQLiteStore({db:"sessions.sqlite",dir:DATA_DIR}),
   secret:SESSION_SECRET,
   resave:false, saveUninitialized:false, rolling:true,
-  cookie:{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",maxAge:30*24*60*60*1000}
+  // Render chạy sau HTTPS reverse proxy; bật proxy rõ ràng để express-session
+  // nhận diện đúng giao thức và chỉ phát cookie Secure khi request là HTTPS.
+  proxy:true,
+  cookie:{httpOnly:true,sameSite:"lax",secure:"auto",maxAge:30*24*60*60*1000}
 }));
 app.use("/api", rateLimit({windowMs:15*60*1000, limit:300, standardHeaders:true, legacyHeaders:false}));
 // Bảo vệ trực tiếp cả trang HTML Admin, không chỉ dựa vào guard phía trình duyệt.
@@ -235,10 +239,14 @@ app.post("/api/login",(req,res)=>{
   const u=db.prepare("SELECT * FROM users WHERE username=?").get(String(req.body.username||"").trim());
   if(!u || !bcrypt.compareSync(password,u.password_hash)) return res.status(401).json({error:"Sai tên đăng nhập hoặc mật khẩu."});
   if(u.locked || u.frozen) return res.status(403).json({error:"Tài khoản đang bị khóa hoặc đóng băng."});
-  req.session.userId=u.id;
-  req.session.save(err=>{
-    if(err) return res.status(500).json({error:"Không lưu được phiên đăng nhập. Vui lòng thử lại."});
-    res.json({ok:true,user:safeUser(u)});
+  // Tạo session ID mới sau khi xác thực để tránh tái sử dụng phiên cũ.
+  req.session.regenerate(err=>{
+    if(err) return res.status(500).json({error:"Không tạo được phiên đăng nhập. Vui lòng thử lại."});
+    req.session.userId=u.id;
+    req.session.save(saveErr=>{
+      if(saveErr) return res.status(500).json({error:"Không lưu được phiên đăng nhập. Vui lòng thử lại."});
+      res.json({ok:true,user:safeUser(u)});
+    });
   });
 });
 app.post("/api/change-password",requireAuth,(req,res)=>{
