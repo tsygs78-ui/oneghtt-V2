@@ -298,9 +298,8 @@ app.get("/api/notice/:id",requireAuth,(req,res)=>{
   res.json({notice});
 });
 app.get("/api/history",requireAuth,(req,res)=>{
-  res.json({ledger:db.prepare("SELECT * FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id),
-    requests:db.prepare("SELECT * FROM requests WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id),
-    votes:db.prepare("SELECT * FROM votes WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id)});
+  // Member-facing history is withdrawal-only; accounting records remain stored.
+  res.json({requests:db.prepare("SELECT * FROM requests WHERE user_id=? AND kind='withdraw' ORDER BY id DESC LIMIT 100").all(req.user.id)});
 });
 app.get("/api/withdrawal-notifications",requireAuth,(req,res)=>{
   const notifications=db.prepare("SELECT id,amount,status,admin_note,note,created_at,updated_at FROM requests WHERE user_id=? AND kind='withdraw' AND status IN ('paid','rejected') AND member_notified_at IS NULL ORDER BY updated_at,id LIMIT 20").all(req.user.id);
@@ -408,7 +407,7 @@ app.post("/api/report",requireAuth,(req,res)=>{
 
 app.get("/api/admin/overview",requireAdmin,(req,res)=>{
   res.json({
-    users:db.prepare("SELECT id,username,email,role,money_balance,points_balance,locked,frozen,created_at FROM users ORDER BY id DESC").all(),
+    users:db.prepare("SELECT u.id,u.username,u.email,u.role,u.money_balance,u.points_balance,u.locked,u.frozen,u.created_at,COALESCE((SELECT SUM(l.amount) FROM ledger l WHERE l.user_id=u.id AND l.wallet='points' AND l.amount>0 AND l.kind='admin_adjust'),0) AS total_points_credited,COALESCE((SELECT SUM(v.points_spent) FROM votes v WHERE v.user_id=u.id),0) AS total_points_spent FROM users u ORDER BY u.id DESC").all(),
     totalPointsCredited:db.prepare("SELECT COALESCE(SUM(amount),0) AS total FROM ledger WHERE wallet='points' AND amount>0 AND kind='admin_adjust'").get().total,
     requests:db.prepare("SELECT r.*,u.username FROM requests r JOIN users u ON u.id=r.user_id WHERE r.kind='withdraw' ORDER BY r.id DESC LIMIT 200").all(),
     reports:db.prepare("SELECT r.*,u.username FROM reports r LEFT JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 200").all(),
