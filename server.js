@@ -82,7 +82,6 @@ if (!inviteColumns.includes("expires_at")) db.exec("ALTER TABLE invites ADD COLU
 db.exec("UPDATE invites SET used_count=1 WHERE used_by IS NOT NULL AND used_count=0");
 const requestColumns = db.prepare("PRAGMA table_info(requests)").all().map(x=>x.name);
 if (!requestColumns.includes("reserved_points")) db.exec("ALTER TABLE requests ADD COLUMN reserved_points INTEGER NOT NULL DEFAULT 0");
-if (!requestColumns.includes("member_notified_at")) db.exec("ALTER TABLE requests ADD COLUMN member_notified_at TEXT");
 const noticeColumns = db.prepare("PRAGMA table_info(notices)").all().map(x=>x.name);
 if (!noticeColumns.includes("target_url")) db.exec("ALTER TABLE notices ADD COLUMN target_url TEXT NOT NULL DEFAULT ''");
 const reconcileWallets = db.transaction(() => {
@@ -171,14 +170,10 @@ app.use(helmet({contentSecurityPolicy:false}));
 app.use(express.json({limit:"1mb"}));
 app.use(express.urlencoded({extended:false}));
 app.use(session({
-  name:"onnightt.sid",
   store:new SQLiteStore({db:"sessions.sqlite",dir:DATA_DIR}),
   secret:SESSION_SECRET,
   resave:false, saveUninitialized:false, rolling:true,
-  // Render chạy sau HTTPS reverse proxy; bật proxy rõ ràng để express-session
-  // nhận diện đúng giao thức và chỉ phát cookie Secure khi request là HTTPS.
-  proxy:true,
-  cookie:{httpOnly:true,sameSite:"lax",secure:"auto",maxAge:30*24*60*60*1000}
+  cookie:{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",maxAge:30*24*60*60*1000}
 }));
 app.use("/api", rateLimit({windowMs:15*60*1000, limit:300, standardHeaders:true, legacyHeaders:false}));
 // Bảo vệ trực tiếp cả trang HTML Admin, không chỉ dựa vào guard phía trình duyệt.
@@ -295,17 +290,6 @@ app.get("/api/history",requireAuth,(req,res)=>{
     requests:db.prepare("SELECT * FROM requests WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id),
     votes:db.prepare("SELECT * FROM votes WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id)});
 });
-app.get("/api/withdrawal-notifications",requireAuth,(req,res)=>{
-  const notifications=db.prepare("SELECT id,amount,status,admin_note,created_at,updated_at FROM requests WHERE user_id=? AND kind='withdraw' AND status IN ('paid','rejected') AND member_notified_at IS NULL ORDER BY updated_at ASC,id ASC LIMIT 20").all(req.user.id);
-  res.json({notifications});
-});
-app.post("/api/withdrawal-notifications/:id/read",requireAuth,(req,res)=>{
-  const id=Number(req.params.id);
-  if(!Number.isSafeInteger(id)||id<1) return res.status(400).json({error:"Thông báo không hợp lệ."});
-  const result=db.prepare("UPDATE requests SET member_notified_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=? AND kind='withdraw' AND status IN ('paid','rejected') AND member_notified_at IS NULL").run(id,req.user.id);
-  if(!result.changes) return res.status(404).json({error:"Thông báo không tồn tại hoặc đã được xác nhận."});
-  res.json({ok:true});
-});
 app.get("/api/bank",requireAuth,(req,res)=>{
   try {
     if(!req.user.bank_cipher) return res.json({linked:false});
@@ -327,24 +311,20 @@ app.post("/api/bank",requireAuth,(req,res)=>{
 app.post("/api/request",requireAuth,(req,res)=>{
   try {
     const kind=String(req.body.kind||"");
+    const amount=asAmount(req.body.amount);
     if(kind!=="withdraw") throw new Error("Hiện chỉ hỗ trợ yêu cầu rút tiền.");
-    // Giao diện mới gửi số điểm; vẫn nhận amount VNĐ để tương thích các phiên bản cũ.
-    const points=req.body.points!==undefined?asAmount(req.body.points):null;
-    const amount=points!==null?points*1000:asAmount(req.body.amount);
-    const requestedPoints=points!==null?points:amount/1000;
-    if(!Number.isSafeInteger(amount)||amount>1000000000000) throw new Error("Số tiền rút không hợp lệ.");
-    if(requestedPoints<1000) throw new Error("Số điểm rút tối thiểu là 1.000 điểm (1.000.000 VNĐ).");
-    if(points===null&&amount%1000!==0) throw new Error("Số tiền rút phải chia hết cho 1.000 VNĐ.");
-    const pointsToHold=requestedPoints;
+    if(amount<100000) throw new Error("Số tiền rút tối thiểu là 100.000 VNĐ.");
+    if(amount%1000!==0) throw new Error("Số tiền rút phải chia hết cho 1.000 VNĐ.");
+    const points=amount/1000;
     const tx=db.transaction(()=>{
       const user=db.prepare("SELECT * FROM users WHERE id=?").get(req.user.id);
       if(!user || !user.bank_cipher) throw new Error("Bạn cần liên kết ngân hàng trước khi yêu cầu rút.");
-      if(Number(user.points_balance)<pointsToHold) throw new Error("Số điểm khả dụng không đủ.");
-      const balance=Number(user.points_balance)-pointsToHold;
+      if(Number(user.points_balance)<points) throw new Error("Số dư khả dụng không đủ.");
+      const balance=Number(user.points_balance)-points;
       db.prepare("UPDATE users SET points_balance=?,money_balance=? WHERE id=?").run(balance,balance*1000,user.id);
       const result=db.prepare("INSERT INTO requests(user_id,kind,amount,note,reserved_points) VALUES(?,?,?,?,?)")
-        .run(user.id,kind,amount,String(req.body.note||"").slice(0,300),pointsToHold);
-      logLedger(user.id,"points","withdraw_hold",-pointsToHold,balance,"Giữ điểm cho yêu cầu rút #" + result.lastInsertRowid);
+        .run(user.id,kind,amount,String(req.body.note||"").slice(0,300),points);
+      logLedger(user.id,"points","withdraw_hold",-points,balance,"Giữ điểm cho yêu cầu rút #" + result.lastInsertRowid);
       return result.lastInsertRowid;
     });
     const id=tx.immediate();
@@ -491,7 +471,7 @@ app.get("/api/admin/user/:id/bank",requireAdmin,(req,res)=>{
 });
 app.post("/api/admin/request/:id",requireAdmin,(req,res)=>{
   try {
-    const id=Number(req.params.id), action=String(req.body.action||""), adminNote=String(req.body.adminNote||"").trim().slice(0,1000);
+    const id=Number(req.params.id), action=String(req.body.action||""), adminNote=String(req.body.adminNote||"");
     if(!Number.isSafeInteger(id)||id<1) throw new Error("Mã yêu cầu không hợp lệ.");
     const tx=db.transaction(()=>{
       const r=db.prepare("SELECT * FROM requests WHERE id=?").get(id); if(!r) throw new Error("Không tìm thấy yêu cầu.");
@@ -507,7 +487,6 @@ app.post("/api/admin/request/:id",requireAdmin,(req,res)=>{
         }
         db.prepare("UPDATE requests SET status='rejected',reserved_points=0,admin_note=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").run(adminNote,id);
       } else if(action==="paid" && r.kind==="withdraw") {
-        if(Number(r.amount)<1000000) throw new Error("Yêu cầu rút phải đạt tối thiểu 1.000.000 VNĐ; hãy từ chối yêu cầu cũ không đạt mức này.");
         if(reserved===0) {
           const points=Number(r.amount)/1000;
           if(!Number.isSafeInteger(points)||points<=0||Number(r.amount)%1000!==0) throw new Error("Yêu cầu cũ có số tiền không hợp lệ; cần rà soát thủ công.");
