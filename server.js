@@ -409,6 +409,7 @@ app.post("/api/report",requireAuth,(req,res)=>{
 app.get("/api/admin/overview",requireAdmin,(req,res)=>{
   res.json({
     users:db.prepare("SELECT id,username,email,role,money_balance,points_balance,locked,frozen,created_at FROM users ORDER BY id DESC").all(),
+    memberPointStats:db.prepare("SELECT u.id,COALESCE((SELECT SUM(l.amount) FROM ledger l WHERE l.user_id=u.id AND l.wallet='points' AND l.kind='admin_adjust' AND l.amount>0),0) AS total_admin_credited,COALESCE((SELECT SUM(v.points_spent) FROM votes v WHERE v.user_id=u.id),0) AS total_played FROM users u WHERE u.role='member'").all(),
     totalPointsCredited:db.prepare("SELECT COALESCE(SUM(amount),0) AS total FROM ledger WHERE wallet='points' AND amount>0 AND kind='admin_adjust'").get().total,
     requests:db.prepare("SELECT r.*,u.username FROM requests r JOIN users u ON u.id=r.user_id WHERE r.kind='withdraw' ORDER BY r.id DESC LIMIT 200").all(),
     reports:db.prepare("SELECT r.*,u.username FROM reports r LEFT JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 200").all(),
