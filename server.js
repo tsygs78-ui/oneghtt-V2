@@ -82,6 +82,7 @@ if (!inviteColumns.includes("expires_at")) db.exec("ALTER TABLE invites ADD COLU
 db.exec("UPDATE invites SET used_count=1 WHERE used_by IS NOT NULL AND used_count=0");
 const requestColumns = db.prepare("PRAGMA table_info(requests)").all().map(x=>x.name);
 if (!requestColumns.includes("reserved_points")) db.exec("ALTER TABLE requests ADD COLUMN reserved_points INTEGER NOT NULL DEFAULT 0");
+if (!requestColumns.includes("member_notified_at")) db.exec("ALTER TABLE requests ADD COLUMN member_notified_at TEXT");
 const noticeColumns = db.prepare("PRAGMA table_info(notices)").all().map(x=>x.name);
 if (!noticeColumns.includes("target_url")) db.exec("ALTER TABLE notices ADD COLUMN target_url TEXT NOT NULL DEFAULT ''");
 const reconcileWallets = db.transaction(() => {
@@ -289,6 +290,17 @@ app.get("/api/history",requireAuth,(req,res)=>{
   res.json({ledger:db.prepare("SELECT * FROM ledger WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id),
     requests:db.prepare("SELECT * FROM requests WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id),
     votes:db.prepare("SELECT * FROM votes WHERE user_id=? ORDER BY id DESC LIMIT 100").all(req.user.id)});
+});
+app.get("/api/withdrawal-notifications",requireAuth,(req,res)=>{
+  const notifications=db.prepare("SELECT id,amount,status,admin_note,created_at,updated_at FROM requests WHERE user_id=? AND kind='withdraw' AND status IN ('paid','rejected') AND member_notified_at IS NULL ORDER BY updated_at ASC,id ASC LIMIT 20").all(req.user.id);
+  res.json({notifications});
+});
+app.post("/api/withdrawal-notifications/:id/read",requireAuth,(req,res)=>{
+  const id=Number(req.params.id);
+  if(!Number.isSafeInteger(id)||id<1) return res.status(400).json({error:"Thông báo không hợp lệ."});
+  const result=db.prepare("UPDATE requests SET member_notified_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=? AND kind='withdraw' AND status IN ('paid','rejected') AND member_notified_at IS NULL").run(id,req.user.id);
+  if(!result.changes) return res.status(404).json({error:"Thông báo không tồn tại hoặc đã được xác nhận."});
+  res.json({ok:true});
 });
 app.get("/api/bank",requireAuth,(req,res)=>{
   try {
