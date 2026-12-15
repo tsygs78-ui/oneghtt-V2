@@ -239,14 +239,10 @@ app.post("/api/login",(req,res)=>{
   const u=db.prepare("SELECT * FROM users WHERE username=?").get(String(req.body.username||"").trim());
   if(!u || !bcrypt.compareSync(password,u.password_hash)) return res.status(401).json({error:"Sai tên đăng nhập hoặc mật khẩu."});
   if(u.locked || u.frozen) return res.status(403).json({error:"Tài khoản đang bị khóa hoặc đóng băng."});
-  // Tạo session ID mới sau khi xác thực để tránh tái sử dụng phiên cũ.
-  req.session.regenerate(err=>{
-    if(err) return res.status(500).json({error:"Không tạo được phiên đăng nhập. Vui lòng thử lại."});
-    req.session.userId=u.id;
-    req.session.save(saveErr=>{
-      if(saveErr) return res.status(500).json({error:"Không lưu được phiên đăng nhập. Vui lòng thử lại."});
-      res.json({ok:true,user:safeUser(u)});
-    });
+  req.session.userId=u.id;
+  req.session.save(err=>{
+    if(err) return res.status(500).json({error:"Không lưu được phiên đăng nhập. Vui lòng thử lại."});
+    res.json({ok:true,user:safeUser(u)});
   });
 });
 app.post("/api/change-password",requireAuth,(req,res)=>{
