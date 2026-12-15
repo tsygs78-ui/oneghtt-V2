@@ -313,7 +313,7 @@ app.post("/api/request",requireAuth,(req,res)=>{
     const kind=String(req.body.kind||"");
     const amount=asAmount(req.body.amount);
     if(kind!=="withdraw") throw new Error("Hiện chỉ hỗ trợ yêu cầu rút tiền.");
-    if(amount<100000) throw new Error("Số tiền rút tối thiểu là 100.000 VNĐ.");
+    if(amount<1000000) throw new Error("Số tiền rút tối thiểu là 1.000.000 VNĐ.");
     if(amount%1000!==0) throw new Error("Số tiền rút phải chia hết cho 1.000 VNĐ.");
     const points=amount/1000;
     const tx=db.transaction(()=>{
