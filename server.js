@@ -313,7 +313,7 @@ app.post("/api/request",requireAuth,(req,res)=>{
     const kind=String(req.body.kind||"");
     const amount=asAmount(req.body.amount);
     if(kind!=="withdraw") throw new Error("Hiện chỉ hỗ trợ yêu cầu rút tiền.");
-    if(amount<100000) throw new Error("Số tiền rút tối thiểu là 100.000 VNĐ.");
+    if(amount<1000000) throw new Error("Số tiền rút tối thiểu là 1.000.000 VNĐ.");
     if(amount%1000!==0) throw new Error("Số tiền rút phải chia hết cho 1.000 VNĐ.");
     const points=amount/1000;
     const tx=db.transaction(()=>{
@@ -471,7 +471,7 @@ app.get("/api/admin/user/:id/bank",requireAdmin,(req,res)=>{
 });
 app.post("/api/admin/request/:id",requireAdmin,(req,res)=>{
   try {
-    const id=Number(req.params.id), action=String(req.body.action||""), adminNote=String(req.body.adminNote||"");
+    const id=Number(req.params.id), action=String(req.body.action||""), adminNote=String(req.body.adminNote||"").trim().slice(0,1000);
     if(!Number.isSafeInteger(id)||id<1) throw new Error("Mã yêu cầu không hợp lệ.");
     const tx=db.transaction(()=>{
       const r=db.prepare("SELECT * FROM requests WHERE id=?").get(id); if(!r) throw new Error("Không tìm thấy yêu cầu.");
@@ -487,6 +487,7 @@ app.post("/api/admin/request/:id",requireAdmin,(req,res)=>{
         }
         db.prepare("UPDATE requests SET status='rejected',reserved_points=0,admin_note=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").run(adminNote,id);
       } else if(action==="paid" && r.kind==="withdraw") {
+        if(Number(r.amount)<1000000) throw new Error("Yêu cầu rút phải đạt tối thiểu 1.000.000 VNĐ; hãy từ chối yêu cầu cũ không đạt mức này.");
         if(reserved===0) {
           const points=Number(r.amount)/1000;
           if(!Number.isSafeInteger(points)||points<=0||Number(r.amount)%1000!==0) throw new Error("Yêu cầu cũ có số tiền không hợp lệ; cần rà soát thủ công.");
