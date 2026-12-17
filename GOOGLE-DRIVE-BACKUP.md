@@ -1,0 +1,72 @@
+# Sao lưu ONNIGHTT-V2 lên Google Drive
+
+## Phạm vi sao lưu
+
+Endpoint `GET /api/backup/export` tạo một tệp ZIP gồm:
+- `database/onnightt.sqlite`: bản sao nhất quán của SQLite chính, dùng API backup trực tuyến của better-sqlite3.
+- `database/sessions.sqlite`: bản sao cơ sở dữ liệu phiên đăng nhập (nếu tồn tại).
+- `uploads/`: ảnh và video người dùng đã tải lên (nếu thư mục tồn tại).
+- `manifest.json`: thời điểm và danh sách thành phần được đưa vào bản sao.
+
+Tệp môi trường, mật khẩu, `SESSION_SECRET` và `BANK_ENCRYPTION_KEY` **không được đưa vào ZIP**.
+
+## 1. Cấu hình Render
+
+Trong đúng Web Service đang chạy website, mở **Environment** và thêm:
+
+- Key: `BACKUP_TOKEN`
+- Value: một chuỗi ngẫu nhiên mạnh, tối thiểu 64 ký tự hex.
+
+Tạo token bằng trình quản lý mật khẩu hoặc công cụ tạo mật khẩu an toàn. Không đưa token vào GitHub, không gửi token trong tin nhắn và không dùng lại mật khẩu đăng nhập. Lưu token để nhập vào Apps Script ở bước 2.
+
+Chỉ sau khi nhánh thay đổi được triển khai, endpoint mới hoạt động. Không thay đổi `DATA_DIR`, `SESSION_SECRET`, `BANK_ENCRYPTION_KEY` hoặc cấu hình Disk để thiết lập backup.
+
+## 2. Google Apps Script
+
+Mở dự án Apps Script đang có quyền ghi vào thư mục Drive đích. Trong **Project Settings → Script Properties**, thêm:
+
+- Property: `BACKUP_TOKEN`
+- Value: token đã cấu hình trong Render.
+
+Dán mã sau vào Apps Script (thay `FOLDER_ID` bằng ID thư mục Drive của bạn):
+
+```javascript
+const FOLDER_ID = "16uec8-AKByFpRbUe6HRYOwapus60lgOr";
+const BACKUP_URL = "https://oneghtt-v2.onrender.com/api/backup/export";
+
+function backupWebsiteToDrive() {
+  const token = PropertiesService.getScriptProperties().getProperty("BACKUP_TOKEN");
+  if (!token) throw new Error("Chưa cấu hình BACKUP_TOKEN trong Script Properties.");
+
+  const response = UrlFetchApp.fetch(BACKUP_URL, {
+    method: "get",
+    headers: { Authorization: "Bearer " + token },
+    muteHttpExceptions: true
+  });
+
+  if (response.getResponseCode() !== 200) {
+    throw new Error("Sao lưu thất bại. HTTP " + response.getResponseCode()
+      + ": " + response.getContentText().slice(0, 300));
+  }
+
+  const stamp = Utilities.formatDate(new Date(), "Asia/Ho_Chi_Minh", "yyyy-MM-dd_HH-mm-ss");
+  const blob = response.getBlob().setName("ONNIGHTT_BACKUP_" + stamp + ".zip");
+  DriveApp.getFolderById(FOLDER_ID).createFile(blob);
+}
+
+function createDailyBackupTrigger() {
+  // Chạy một lần để tạo lịch sao lưu mỗi ngày vào khoảng 02:00.
+  ScriptApp.newTrigger("backupWebsiteToDrive").timeBased().everyDays(1).atHour(2).create();
+}
+```
+
+Chạy `backupWebsiteToDrive` thủ công lần đầu và cấp quyền Google khi được hỏi. Mở thư mục Drive để xác nhận ZIP đã xuất hiện và có dung lượng hợp lý. Chỉ sau khi kiểm tra thành công mới chạy `createDailyBackupTrigger` một lần để bật sao lưu tự động mỗi ngày.
+
+## 3. Lưu ý quan trọng
+
+- Endpoint chỉ cho phép truy cập khi có Bearer token hợp lệ; không mở công khai dữ liệu.
+- Nếu token chưa được cấu hình hoặc sai, endpoint trả về HTTP 401.
+- Sao lưu chỉ chụp dữ liệu mà tiến trình Render hiện tại đang nhìn thấy. Nếu dữ liệu đã mất trước lần sao lưu đầu tiên thì bản sao không thể khôi phục phần đã mất.
+- Ảnh/video lớn có thể vượt giới hạn thời gian hoặc bộ nhớ của Apps Script. Hãy thử sao lưu thủ công trước; nếu ZIP lớn, cần chuyển sang phương án truyền trực tiếp/đồng bộ khác.
+- Giữ an toàn `BANK_ENCRYPTION_KEY` riêng biệt. Không có khóa này, thông tin ngân hàng đã mã hóa trong SQLite không thể giải mã.
+- Không xóa bản dữ liệu gốc và không thử khôi phục đè lên website đang chạy trong quá trình kiểm tra.
