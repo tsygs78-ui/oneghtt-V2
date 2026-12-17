@@ -65,6 +65,33 @@ jobs:
           if (!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='users'").get()) process.exit(1);
           db.close();
           NODE
+          # Verify media posts can be created without a title.
+          curl -fsS -b /tmp/owner.cookies -H 'Content-Type: application/json' -d '{"section":"cinema","mediaUrl":"https://example.com/ci-image.jpg","mediaType":"image"}' http://127.0.0.1:3188/api/admin/post > /tmp/post-no-title.json
+          grep -q '"title":"Ảnh mới"' /tmp/post-no-title.json
+          # Create a member and verify the point-adjustment response contains the new balance.
+          node - <<'NODE'
+          const Database = require("better-sqlite3");
+          const bcrypt = require("bcryptjs");
+          const db = new Database(process.env.DATA_DIR + "/onnightt.sqlite");
+          db.prepare("INSERT INTO users(username,email,password_hash) VALUES(?,?,?)")
+            .run("pointmember", "", bcrypt.hashSync("member-pass", 10));
+          db.prepare("INSERT INTO app_settings(key,value) VALUES('restore_marker','remove-me')").run();
+          db.close();
+          NODE
+          curl -fsS -b /tmp/owner.cookies -H 'Content-Type: application/json' -d '{"wallet":"points","delta":25,"note":"CI cộng điểm"}' http://127.0.0.1:3188/api/admin/user/2/balance > /tmp/point-result.json
+          grep -q '"pointsBalance":25' /tmp/point-result.json
+          # Restore the archive and verify the newer test data is rolled back safely.
+          curl -fsS -b /tmp/owner.cookies -F 'backup=@/tmp/token-backup.zip' http://127.0.0.1:3188/api/admin/backup/restore > /tmp/restore-result.json
+          grep -q '"ok":true' /tmp/restore-result.json
+          node - <<'NODE'
+          const Database = require("better-sqlite3");
+          const db = new Database(process.env.DATA_DIR + "/onnightt.sqlite", { readonly: true });
+          if (db.prepare("SELECT id FROM users WHERE username='pointmember'").get()) process.exit(1);
+          if (db.prepare("SELECT value FROM app_settings WHERE key='restore_marker'").get()) process.exit(1);
+          db.close();
+          NODE
+          test -f "$DATA_DIR/uploads/ci-fixture.txt"
+          find "$DATA_DIR/restore-safety" -name 'before-restore-*.zip' | grep -q .
           node - <<'NODE'
           const Database = require("better-sqlite3");
           const bcrypt = require("bcryptjs");

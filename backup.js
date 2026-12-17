@@ -1,108 +1,33 @@
-const fs = require("fs");
-const os = require("os");
-const path = require("path");
-const crypto = require("crypto");
-const Database = require("better-sqlite3");
-const archiver = require("archiver");
-
-function authorized(req) {
-  const expected = process.env.BACKUP_TOKEN || "";
-  const header = String(req.get("authorization") || "");
-  const supplied = header.startsWith("Bearer ") ? header.slice(7) : "";
-  if (!expected || !supplied) return false;
-  const a = Buffer.from(supplied, "utf8");
-  const b = Buffer.from(expected, "utf8");
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+const fs=require("fs"),os=require("os"),path=require("path"),crypto=require("crypto");
+const {pipeline}=require("stream/promises"),Database=require("better-sqlite3"),archiver=require("archiver"),unzipper=require("unzipper"),multer=require("multer");
+function authorized(req){const expected=process.env.BACKUP_TOKEN||"",h=String(req.get("authorization")||""),v=h.startsWith("Bearer ")?h.slice(7):"";if(!expected||!v)return false;const a=Buffer.from(v),b=Buffer.from(expected);return a.length===b.length&&crypto.timingSafeEqual(a,b)}
+const q=x=>'"'+String(x).replace(/"/g,'""')+'"';
+function validate(file,required){const d=new Database(file,{readonly:true,fileMustExist:true,timeout:10000});try{const c=d.pragma("integrity_check");if(!c.length||c.some(x=>Object.values(x)[0]!=="ok"))throw Error("Database trong ZIP bị lỗi.");const t=d.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(x=>x.name);for(const n of required)if(!t.includes(n))throw Error("Database thiếu bảng "+n+".");return t}finally{d.close()}}
+function restoreDb(target,source,required){target.prepare("ATTACH DATABASE ? AS restore_src").run(source);try{const names=validate(source,required),current=target.prepare("SELECT name FROM main.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(x=>x.name);if(names.join("|")!==current.join("|"))throw Error("Cấu trúc database trong ZIP không khớp website. Dữ liệu hiện tại chưa bị thay đổi.");for(const n of names){const id=q(n),a=target.prepare("PRAGMA restore_src.table_info("+id+")").all().map(x=>x.name),b=target.prepare("PRAGMA main.table_info("+id+")").all().map(x=>x.name);if(a.join("|")!==b.join("|"))throw Error("Cấu trúc bảng "+n+" không khớp. Dữ liệu hiện tại chưa bị thay đổi.")}target.pragma("foreign_keys=OFF");const tx=target.transaction(()=>{for(const n of names){const id=q(n),cols=target.prepare("PRAGMA restore_src.table_info("+id+")").all().map(x=>q(x.name)).join(",");target.exec("DELETE FROM main."+id);target.exec("INSERT INTO main."+id+" ("+cols+") SELECT "+cols+" FROM restore_src."+id)}if(target.prepare("SELECT 1 FROM restore_src.sqlite_master WHERE name='sqlite_sequence'").get()){target.exec("DELETE FROM main.sqlite_sequence");target.exec("INSERT INTO main.sqlite_sequence(name,seq) SELECT name,seq FROM restore_src.sqlite_sequence")}const bad=target.pragma("foreign_key_check");if(bad.length)throw Error("Dữ liệu có liên kết không hợp lệ; đã hủy khôi phục.")});tx.immediate();target.pragma("wal_checkpoint(TRUNCATE)")}finally{try{target.exec("DETACH DATABASE restore_src")}catch{}target.pragma("foreign_keys=ON")}}
+async function makeSafety(db,dataDir,out){const tmp=fs.mkdtempSync(path.join(dataDir,".safety-"));try{await db.backup(path.join(tmp,"main.sqlite"));const ar=archiver("zip",{zlib:{level:1}}),stream=fs.createWriteStream(out);await new Promise((ok,no)=>{stream.on("close",ok);stream.on("error",no);ar.on("error",no);ar.pipe(stream);ar.file(path.join(tmp,"main.sqlite"),{name:"database/onnightt.sqlite"});const sp=path.join(dataDir,"sessions.sqlite");if(fs.existsSync(sp))ar.file(sp,{name:"database/sessions.sqlite"});const up=path.join(dataDir,"uploads");if(fs.existsSync(up))ar.directory(up,"uploads");ar.append(JSON.stringify({createdAt:new Date().toISOString(),safetySnapshot:true}),{name:"manifest.json"});ar.finalize().catch(no)})}finally{fs.rmSync(tmp,{recursive:true,force:true})}}
+async function extract(zip,stage){
+ const dir=await unzipper.Open.file(zip);let bytes=0;
+ for(const e of dir.files){
+  if(e.type==="Directory")continue;
+  const p=e.path;
+  if(!p||p.includes("\\")||p.startsWith("/")||p.includes("\0")||path.posix.normalize(p)!==p||p.startsWith("../"))throw Error("ZIP chứa đường dẫn không an toàn.");
+  bytes+=Number(e.uncompressedSize||0);
+  if(bytes>500*1024*1024)throw Error("ZIP vượt giới hạn giải nén 500 MB.");
+  const allowed=p==="database/onnightt.sqlite"||p==="database/sessions.sqlite"||p==="manifest.json"||/^uploads\/[A-Za-z0-9][A-Za-z0-9._-]{0,180}$/.test(p);
+  if(!allowed)throw Error("ZIP chứa tệp không được hỗ trợ: "+p);
+  const dest=path.join(stage,...p.split("/"));fs.mkdirSync(path.dirname(dest),{recursive:true});
+  await pipeline(e.stream(),fs.createWriteStream(dest,{flags:"wx"}));
+ }
+ let manifest;try{manifest=JSON.parse(fs.readFileSync(path.join(stage,"manifest.json"),"utf8"))}catch{throw Error("manifest.json không hợp lệ.")}
+ if(manifest.databaseIncluded!==true)throw Error("ZIP không có database chính.");
+ const main=path.join(stage,"database","onnightt.sqlite");
+ if(!fs.existsSync(main))throw Error("Thiếu database/onnightt.sqlite.");
+ const uploads=path.join(stage,"uploads");fs.mkdirSync(uploads,{recursive:true});
+ return{main,sessions:path.join(stage,"database","sessions.sqlite"),sessionsIncluded:fs.existsSync(path.join(stage,"database","sessions.sqlite")),uploads};
 }
-
-module.exports = function registerBackupRoute(app, { db, dataDir, requireBackupPermission }) {
-  const exportHandler = async (req, res) => {
-    if (req.path !== "/api/admin/backup/export" && !authorized(req)) {
-      return res.status(401).json({ error: "Unauthorized" });
-    }
-
-    let tempDir;
-    let cleaned = false;
-    const cleanup = () => {
-      if (tempDir && !cleaned) {
-        cleaned = true;
-        fs.rm(tempDir, { recursive: true, force: true }, () => {});
-      }
-    };
-
-    try {
-      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "onnightt-backup-"));
-
-      // Use SQLite's online backup API so WAL-mode data is captured consistently.
-      const databaseBackup = path.join(tempDir, "onnightt.sqlite");
-      await db.backup(databaseBackup);
-
-      const sessionPath = path.join(dataDir, "sessions.sqlite");
-      const sessionBackup = path.join(tempDir, "sessions.sqlite");
-      let sessionsIncluded = false;
-      if (fs.existsSync(sessionPath)) {
-        const sessionDb = new Database(sessionPath, { fileMustExist: true, timeout: 10000 });
-        try {
-          await sessionDb.backup(sessionBackup);
-          sessionsIncluded = true;
-        } finally {
-          sessionDb.close();
-        }
-      }
-
-      const uploadDir = path.join(dataDir, "uploads");
-      const uploadsIncluded = fs.existsSync(uploadDir);
-      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-      res.status(200);
-      res.setHeader("Content-Type", "application/zip");
-      res.setHeader("Content-Disposition", 'attachment; filename="onnightt-backup-' + stamp + '.zip"');
-      res.setHeader("Cache-Control", "no-store, max-age=0");
-
-      const archive = archiver("zip", { zlib: { level: 1 } });
-      archive.on("warning", (err) => {
-        console.warn("Backup archive warning:", err.message);
-        if (err.code !== "ENOENT") {
-          cleanup();
-          if (!res.headersSent) res.status(500);
-          res.destroy(err);
-        }
-      });
-      archive.on("error", (err) => {
-        console.error("Backup archive error:", err.message);
-        cleanup();
-        if (!res.headersSent) res.status(500).json({ error: "Unable to create backup." });
-        else res.destroy(err);
-      });
-      archive.on("end", cleanup);
-      res.on("close", () => {
-        if (!res.writableEnded) archive.abort();
-        cleanup();
-      });
-
-      archive.pipe(res);
-      archive.file(databaseBackup, { name: "database/onnightt.sqlite" });
-      if (sessionsIncluded) {
-        archive.file(sessionBackup, { name: "database/sessions.sqlite" });
-      }
-      if (uploadsIncluded) {
-        archive.directory(uploadDir, "uploads");
-      }
-      archive.append(JSON.stringify({
-        createdAt: new Date().toISOString(),
-        databaseIncluded: true,
-        sessionsIncluded,
-        uploadsIncluded,
-        secretsExcluded: true
-      }, null, 2), { name: "manifest.json" });
-
-      await archive.finalize();
-    } catch (err) {
-      cleanup();
-      console.error("Website backup failed:", err);
-      if (!res.headersSent) res.status(500).json({ error: "Unable to create backup." });
-      else res.destroy(err);
-    }
-  };
-  app.get("/api/backup/export", exportHandler);
-  if (requireBackupPermission) app.get("/api/admin/backup/export", requireBackupPermission, exportHandler);
+module.exports=function registerBackupRoute(app,{db,dataDir,requireBackupPermission}){
+ const exportHandler=async(req,res)=>{if(req.path!=="/api/admin/backup/export"&&!authorized(req))return res.status(401).json({error:"Unauthorized"});let tmp,done=false;const clean=()=>{if(tmp&&!done){done=true;fs.rm(tmp,{recursive:true,force:true},()=>{})}};try{tmp=fs.mkdtempSync(path.join(os.tmpdir(),"onnightt-backup-"));const main=path.join(tmp,"onnightt.sqlite");await db.backup(main);const sp=path.join(dataDir,"sessions.sqlite"),sb=path.join(tmp,"sessions.sqlite");let sessions=false;if(fs.existsSync(sp)){const sd=new Database(sp,{fileMustExist:true,timeout:10000});try{await sd.backup(sb);sessions=true}finally{sd.close()}}const up=path.join(dataDir,"uploads"),has=fs.existsSync(up),stamp=new Date().toISOString().replace(/[:.]/g,"-");res.status(200);res.setHeader("Content-Type","application/zip");res.setHeader("Content-Disposition",'attachment; filename="onnightt-backup-'+stamp+'.zip"');res.setHeader("Cache-Control","no-store, max-age=0");const ar=archiver("zip",{zlib:{level:1}});ar.on("warning",e=>{if(e.code!=="ENOENT"){clean();res.destroy(e)}});ar.on("error",e=>{clean();if(!res.headersSent)res.status(500).json({error:"Unable to create backup."});else res.destroy(e)});ar.on("end",clean);res.on("close",()=>{if(!res.writableEnded)ar.abort();clean()});ar.pipe(res);ar.file(main,{name:"database/onnightt.sqlite"});if(sessions)ar.file(sb,{name:"database/sessions.sqlite"});if(has)ar.directory(up,"uploads");ar.append(JSON.stringify({createdAt:new Date().toISOString(),databaseIncluded:true,sessionsIncluded:sessions,uploadsIncluded:has,secretsExcluded:true},null,2),{name:"manifest.json"});await ar.finalize()}catch(e){clean();console.error("Backup failed:",e);if(!res.headersSent)res.status(500).json({error:"Unable to create backup."});else res.destroy(e)}};
+ const upload=multer({dest:os.tmpdir(),limits:{fileSize:200*1024*1024,files:1}});
+ const restore=async(req,res)=>{if(!req.file)return res.status(400).json({error:"Chọn file ZIP trước."});const stage=fs.mkdtempSync(path.join(dataDir,".restore-"));let old=null,installed=false;try{const f=await extract(req.file.path,stage);validate(f.main,["users","ledger","requests","posts"]);if(f.sessionsIncluded)validate(f.sessions,["sessions"]);const safeDir=path.join(dataDir,"restore-safety");fs.mkdirSync(safeDir,{recursive:true});const safeName="before-restore-"+new Date().toISOString().replace(/[:.]/g,"-")+".zip";await makeSafety(db,dataDir,path.join(safeDir,safeName));const up=path.join(dataDir,"uploads");old=path.join(stage,"old-uploads");if(fs.existsSync(up))fs.renameSync(up,old);fs.renameSync(f.uploads,up);installed=true;try{restoreDb(db,f.main,["users","ledger","requests","posts"])}catch(e){fs.rmSync(up,{recursive:true,force:true});if(fs.existsSync(old))fs.renameSync(old,up);installed=false;throw e}let sessionsRestored=false;if(f.sessionsIncluded){try{const sd=new Database(path.join(dataDir,"sessions.sqlite"),{timeout:10000});try{restoreDb(sd,f.sessions,["sessions"])}finally{sd.close()}sessionsRestored=true}catch(e){console.warn("Session restore skipped:",e.message)}}if(old&&fs.existsSync(old))fs.rmSync(old,{recursive:true,force:true});res.json({ok:true,safetyBackup:safeName,sessionsRestored,message:"Đã khôi phục database và ảnh/video. Có thể cần đăng nhập lại."})}catch(e){console.error("Restore failed:",e);res.status(400).json({error:e.message||"Không thể khôi phục ZIP."})}finally{if(req.file?.path)fs.rm(req.file.path,{force:true},()=>{});fs.rm(stage,{recursive:true,force:true},()=>{})}};
+ app.get("/api/backup/export",exportHandler);if(requireBackupPermission){app.get("/api/admin/backup/export",requireBackupPermission,exportHandler);app.post("/api/admin/backup/restore",requireBackupPermission,(req,res,next)=>upload.single("backup")(req,res,e=>e?res.status(400).json({error:e.message}):next()),restore)}
 };

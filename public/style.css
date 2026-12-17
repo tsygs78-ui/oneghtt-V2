@@ -748,3 +748,20 @@ img{height:auto}
 .admin-permission-card form{margin-top:12px}
 .admin-permission-card .danger{margin-top:10px}
 @media(max-width:520px){.admin-permission-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Point adjustment result modal, restore panel and image-first cinema feed */
+.point-result-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:#020811dc;backdrop-filter:blur(8px)}
+.point-result-modal{width:min(430px,100%);padding:24px;border:1px solid #2b7995;border-radius:20px;background:linear-gradient(145deg,#102b40,#071421);box-shadow:0 22px 70px #000b;text-align:center}
+.point-result-modal.is-credit{border-color:#24b98d}.point-result-modal.is-debit{border-color:#e05b75}
+.point-result-icon{width:58px;height:58px;margin:0 auto 12px;display:grid;place-items:center;border-radius:50%;font-size:34px;font-weight:900;background:#0e4c3d;color:#91ffcf}
+.is-debit .point-result-icon{background:#4b1e2c;color:#ffb7c4}
+.point-result-amount{display:block;margin:12px 0;font-size:28px;color:#a5ffdb}.is-debit .point-result-amount{color:#ffb7c4}
+.point-result-note{padding:10px;border-radius:10px;background:#06111d;color:#b8cddd;overflow-wrap:anywhere}
+.restore-panel{border-color:#8a6332;background:linear-gradient(145deg,#2a2116,#101923)}.restore-panel .btn.danger{background:linear-gradient(100deg,#a83248,#e05b75);color:#fff}
+.cinema-feed-section{margin:20px 0 26px}.cinema-feed-section h2{margin:0 0 12px;color:#9ceeff;font-size:18px;letter-spacing:1px}
+.cinema-feed-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cinema-feed-grid .cinema-media-view{margin:0 0 12px;height:180px;object-fit:cover}
+.cinema-feed-grid video.cinema-media-view{object-fit:contain;background:#020811}
+@media(max-width:650px){.cinema-feed-grid{grid-template-columns:1fr}.cinema-feed-grid .cinema-media-view{height:auto;max-height:280px}}
+
+#cinemaPosts{display:block}
