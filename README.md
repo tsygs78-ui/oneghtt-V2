@@ -1,4 +1,4 @@
-# ONNIGHTT V2
+# Bonglaicat
 
 ## Chạy local
 - Node.js 20.x (đã ghim Node 20 để tương thích better-sqlite3)
@@ -27,3 +27,12 @@ Cấu hình biến môi trường trên Render. SQLite và session cần persist
 ## Điều hướng Admin
 
 Các trang `/admin*.html` dùng thanh điều hướng Admin riêng. Menu thành viên không được hiển thị trong khu vực Admin; liên kết “Về trang thành viên” đưa Admin về trang thành viên. API quản trị tiếp tục được bảo vệ ở máy chủ bằng middleware `requireAdmin`.
+
+
+## Phân quyền Admin
+
+Tài khoản Admin chủ sở hữu được xác định bằng `ADMIN_USERNAME` trên máy chủ (hoặc Admin đầu tiên trong cơ sở dữ liệu nếu biến này chưa khớp tài khoản nào). Chỉ chủ sở hữu mới có thể cấp, chỉnh sửa và thu hồi vai trò Admin. Các quyền quản trị được kiểm tra ở máy chủ theo từng nhóm chức năng.
+
+## Sao lưu Google Drive
+
+Xem `GOOGLE-DRIVE-BACKUP.md`. Cấu hình `BACKUP_TOKEN` riêng trên Render và trong Apps Script Script Properties. Sao lưu tự động mỗi ngày tạo tệp ZIP mới trong thư mục Drive; giữ riêng `SESSION_SECRET` và `BANK_ENCRYPTION_KEY`.
