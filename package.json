@@ -1,8 +1,8 @@
 {
-  "name": "onnightt-v2",
+  "name": "bonglaicat-v2",
   "version": "2.1.0",
   "private": true,
-  "description": "ONNIGHTT V2 multi-page website",
+  "description": "Bonglaicat multi-page website",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
