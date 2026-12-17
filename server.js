@@ -177,6 +177,7 @@ app.use(session({
   cookie:{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",maxAge:30*24*60*60*1000}
 }));
 app.use("/api", rateLimit({windowMs:15*60*1000, limit:300, standardHeaders:true, legacyHeaders:false}));
+require("./backup")(app, { db, dataDir: DATA_DIR });
 // Bảo vệ trực tiếp cả trang HTML Admin, không chỉ dựa vào guard phía trình duyệt.
 app.use((req,res,next)=>{
   if(/^\/admin(?:-[a-z0-9-]+)?\.html$/i.test(req.path)){
