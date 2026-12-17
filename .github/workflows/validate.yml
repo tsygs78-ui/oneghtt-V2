@@ -1,0 +1,47 @@
+name: Validate Bonglaicat
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - feature/bonglaicat-admin-permissions-backup
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Check JavaScript syntax
+        run: |
+          node --check server.js
+          node --check backup.js
+          node --check public/app.js
+      - name: Smoke test server startup
+        env:
+          SESSION_SECRET: ci-session-secret-that-is-long-enough-123456
+          BANK_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          ADMIN_USERNAME: ciadmin
+          ADMIN_PASSWORD: ci-password
+          DATA_DIR: /tmp/bonglaicat-ci-data
+          PORT: 3188
+        run: |
+          mkdir -p "$DATA_DIR"
+          node server.js > /tmp/bonglaicat-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            CODE=$(curl -s -o /tmp/bonglaicat-response.json -w "%{http_code}" http://127.0.0.1:3188/api/me || true)
+            if [ "$CODE" = "200" ]; then
+              cat /tmp/bonglaicat-response.json
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/bonglaicat-server.log
+          exit 1
