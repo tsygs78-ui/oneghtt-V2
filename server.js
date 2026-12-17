@@ -85,6 +85,11 @@ if (!requestColumns.includes("reserved_points")) db.exec("ALTER TABLE requests A
 if (!requestColumns.includes("member_notified_at")) db.exec("ALTER TABLE requests ADD COLUMN member_notified_at TEXT");
 const noticeColumns = db.prepare("PRAGMA table_info(notices)").all().map(x=>x.name);
 if (!noticeColumns.includes("target_url")) db.exec("ALTER TABLE notices ADD COLUMN target_url TEXT NOT NULL DEFAULT ''");
+const userColumns = db.prepare("PRAGMA table_info(users)").all().map(x=>x.name);
+if (!userColumns.includes("admin_permissions")) db.exec("ALTER TABLE users ADD COLUMN admin_permissions TEXT NOT NULL DEFAULT '[]'");
+if (!userColumns.includes("admin_owner")) db.exec("ALTER TABLE users ADD COLUMN admin_owner INTEGER NOT NULL DEFAULT 0");
+const ADMIN_PERMISSION_KEYS = ["dashboard","members","withdrawals","votes","content","cities","reports","notices","invites","backup"];
+const ADMIN_PERMISSION_LABELS = {dashboard:"Tổng quan",members:"Thành viên & điểm",withdrawals:"Rút tiền",votes:"Quản lý Vote",content:"Hình ảnh & nội dung",cities:"Tỉnh thành",reports:"Báo lỗi",notices:"Thông báo & liên hệ",invites:"Mã giới thiệu",backup:"Sao lưu dữ liệu"};
 const reconcileWallets = db.transaction(() => {
   const done = db.prepare("SELECT value FROM app_settings WHERE key='wallet_v2_migration_done'").get();
   if (done?.value === "1") return;
@@ -142,9 +147,16 @@ function decryptBank(row) {
   decipher.setAuthTag(Buffer.from(row.bank_tag, "hex"));
   return Buffer.concat([decipher.update(Buffer.from(row.bank_cipher, "hex")), decipher.final()]).toString("utf8");
 }
+function adminPermissions(u) {
+  if (!u || u.role !== "admin") return [];
+  if (Number(u.admin_owner) === 1) return [...ADMIN_PERMISSION_KEYS];
+  try { const value=JSON.parse(u.admin_permissions||"[]"); return Array.isArray(value) ? value.filter(x=>ADMIN_PERMISSION_KEYS.includes(x)) : []; } catch { return []; }
+}
+function hasAdminPermission(u,key) { return Number(u?.admin_owner)===1 || adminPermissions(u).includes(key); }
 function safeUser(u) {
   return u && { id:u.id, username:u.username, email:u.email, role:u.role, money_balance:u.money_balance,
-    points_balance:u.points_balance, locked:!!u.locked, frozen:!!u.frozen, has_bank:!!u.bank_cipher };
+    points_balance:u.points_balance, locked:!!u.locked, frozen:!!u.frozen, has_bank:!!u.bank_cipher,
+    adminOwner:Number(u.admin_owner)===1, adminPermissions:adminPermissions(u) };
 }
 function currentUser(req) { return req.session.userId ? db.prepare("SELECT * FROM users WHERE id=?").get(req.session.userId) : null; }
 function requireAuth(req,res,next) {
@@ -152,8 +164,37 @@ function requireAuth(req,res,next) {
   if(u.locked || u.frozen) return res.status(403).json({error:"Tài khoản đang bị khóa hoặc đóng băng."});
   req.user=u; next();
 }
+function permissionForAdminRequest(req) {
+  const p=req.path, m=req.method;
+  if (p==="/api/admin/overview") return "dashboard";
+  if (p==="/api/admin/vote-config") return "votes";
+  if (p==="/api/admin/city-settings") return "cities";
+  if (/^\/api\/admin\/invite(?:\/\d+)?$/.test(p)) return "invites";
+  if (/^\/api\/admin\/user\/\d+\/(?:password|profile|status|balance|bank)$/.test(p)) return "members";
+  if (/^\/api\/admin\/request\/\d+$/.test(p)) return "withdrawals";
+  if (/^\/api\/admin\/report\/\d+$/.test(p)) return "reports";
+  if (p==="/api/admin/post" || /^\/api\/admin\/post\/\d+\/(?:update|delete)$/.test(p) || p==="/api/admin/upload") return "content";
+  if (p==="/api/admin/notice" || /^\/api\/admin\/notice\/\d+\/delete$/.test(p)) return "notices";
+  if (p==="/api/admin/backup/status" || p==="/api/admin/backup/export") return "backup";
+  return null;
+}
+function requirePermission(permission) {
+  return (req,res,next)=>{
+    const u=currentUser(req);
+    if(!u || u.role!=="admin") return res.status(403).json({error:"Chỉ Admin được phép."});
+    if(u.locked || u.frozen) return res.status(403).json({error:"Tài khoản Admin đang bị khóa hoặc đóng băng."});
+    if(!hasAdminPermission(u,permission)) return res.status(403).json({error:"Tài khoản Admin chưa được cấp quyền: "+(ADMIN_PERMISSION_LABELS[permission]||permission)+"."});
+    req.user=u; next();
+  };
+}
 function requireAdmin(req,res,next) {
-  const u=currentUser(req); if(!u || u.role!=="admin") return res.status(403).json({error:"Chỉ Admin được phép."});
+  const permission=permissionForAdminRequest(req);
+  if(!permission) return res.status(403).json({error:"API quản trị chưa được phân quyền."});
+  return requirePermission(permission)(req,res,next);
+}
+function requireAdminOwner(req,res,next) {
+  const u=currentUser(req);
+  if(!u || u.role!=="admin" || Number(u.admin_owner)!==1) return res.status(403).json({error:"Chỉ Admin chủ sở hữu mới được quản lý quyền Admin."});
   if(u.locked || u.frozen) return res.status(403).json({error:"Tài khoản Admin đang bị khóa hoặc đóng băng."});
   req.user=u; next();
 }
@@ -177,13 +218,18 @@ app.use(session({
   cookie:{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",maxAge:30*24*60*60*1000}
 }));
 app.use("/api", rateLimit({windowMs:15*60*1000, limit:300, standardHeaders:true, legacyHeaders:false}));
-require("./backup")(app, { db, dataDir: DATA_DIR });
-// Bảo vệ trực tiếp cả trang HTML Admin, không chỉ dựa vào guard phía trình duyệt.
+const requireBackupPermission=requirePermission("backup");
+require("./backup")(app, { db, dataDir: DATA_DIR, requireBackupPermission });
+// Bảo vệ trực tiếp từng trang Admin theo quyền đã cấp ở máy chủ.
 app.use((req,res,next)=>{
   if(/^\/admin(?:-[a-z0-9-]+)?\.html$/i.test(req.path)){
     const u=currentUser(req);
     if(!u) return res.redirect(302,"/login.html");
     if(u.role!=="admin" || u.locked || u.frozen) return res.redirect(302,"/home.html");
+    const page=req.path.slice(1,-5);
+    const pagePermission={"admin":"dashboard","admin-members":"members","admin-withdrawals":"withdrawals","admin-votes":"votes","admin-content":"content","admin-cinema":"content","admin-cities":"cities","admin-reports":"reports","admin-notices":"notices","admin-invites":"invites","admin-deposits":"members","admin-backup":"backup"}[page];
+    if(page==="admin-permissions" && Number(u.admin_owner)!==1) return res.redirect(302,"/admin.html");
+    if(pagePermission && !hasAdminPermission(u,pagePermission)) return res.redirect(302,"/admin.html");
   }
   next();
 });
@@ -193,25 +239,27 @@ app.use("/uploads",express.static(uploadDir));
 const upload=multer({storage:multer.diskStorage({destination:uploadDir,filename:(req,file,cb)=>cb(null,Date.now()+"-"+crypto.randomBytes(5).toString("hex")+path.extname(file.originalname).toLowerCase())}),limits:{fileSize:10*1024*1024},fileFilter:(req,file,cb)=>cb(null,/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm))$/.test(file.mimetype))});
 
 if(process.env.ADMIN_USERNAME && process.env.ADMIN_PASSWORD) {
-  // Đồng bộ quyền cho đúng tài khoản được cấu hình, kể cả khi tài khoản đã tồn tại.
-  const configuredAdmin=db.prepare("SELECT id, role FROM users WHERE username = ? COLLATE NOCASE LIMIT 1").get(process.env.ADMIN_USERNAME);
+  const configuredAdmin=db.prepare("SELECT id,role FROM users WHERE username=? COLLATE NOCASE LIMIT 1").get(process.env.ADMIN_USERNAME);
   if(configuredAdmin) {
-    if(configuredAdmin.role !== "admin") {
-      db.prepare("UPDATE users SET role='admin' WHERE id=?").run(configuredAdmin.id);
-      console.log("Đã đồng bộ quyền Admin cho tài khoản ADMIN_USERNAME.");
-    }
+    db.prepare("UPDATE users SET admin_owner=0 WHERE admin_owner=1").run();
+    db.prepare("UPDATE users SET role='admin',admin_owner=1,admin_permissions='[\"*\"]' WHERE id=?").run(configuredAdmin.id);
   } else {
     const exists=db.prepare("SELECT id FROM users WHERE role='admin' LIMIT 1").get();
     if(!exists) {
       const hash=bcrypt.hashSync(process.env.ADMIN_PASSWORD,12);
-      db.prepare("INSERT INTO users(username,email,password_hash,role) VALUES(?,?,?,'admin')")
+      db.prepare("INSERT INTO users(username,email,password_hash,role,admin_owner,admin_permissions) VALUES(?,?,?,'admin',1,'[\"*\"]')")
         .run(process.env.ADMIN_USERNAME,process.env.ADMIN_EMAIL||"",hash);
-      console.log("Đã tạo tài khoản Admin ban đầu.");
+      console.log("Đã tạo tài khoản Admin chủ sở hữu ban đầu.");
     } else {
       console.warn("ADMIN_USERNAME chưa tồn tại; không tự tạo hoặc cấp quyền cho tài khoản khác.");
     }
   }
 }
+// Tương thích các tài khoản Admin cũ: giữ toàn bộ quyền quản trị hiện có, chỉ chủ sở hữu mới quản lý Admin khác.
+const ownerExists=db.prepare("SELECT id FROM users WHERE role='admin' AND admin_owner=1 LIMIT 1").get();
+if(!ownerExists){const firstAdmin=db.prepare("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1").get();if(firstAdmin)db.prepare("UPDATE users SET admin_owner=1,admin_permissions='[\"*\"]' WHERE id=?").run(firstAdmin.id);}
+const legacyPermissions=JSON.stringify(ADMIN_PERMISSION_KEYS);
+db.prepare("UPDATE users SET admin_permissions=? WHERE role='admin' AND admin_owner=0 AND (admin_permissions IS NULL OR admin_permissions='[]')").run(legacyPermissions);
 
 app.get("/api/me",(req,res)=>res.json({user:safeUser(currentUser(req))}));
 app.post("/api/register",(req,res)=>{
@@ -405,19 +453,56 @@ app.post("/api/report",requireAuth,(req,res)=>{
   res.json({ok:true});
 });
 
+app.get("/api/admin/admins",requireAdminOwner,(req,res)=>{
+  const users=db.prepare("SELECT id,username,email,role,locked,frozen,admin_permissions,admin_owner FROM users WHERE role IN ('admin','member') ORDER BY role DESC,username COLLATE NOCASE").all().map(u=>({...u,permissions:adminPermissions(u),owner:Number(u.admin_owner)===1}));
+  res.json({users,permissionLabels:ADMIN_PERMISSION_LABELS,permissionKeys:ADMIN_PERMISSION_KEYS});
+});
+app.post("/api/admin/admins",requireAdminOwner,(req,res)=>{
+  try {
+    const id=Number(req.body.userId), target=db.prepare("SELECT id,role,admin_owner FROM users WHERE id=?").get(id);
+    if(!Number.isSafeInteger(id)||id<1||!target) throw new Error("Không tìm thấy tài khoản.");
+    if(Number(target.admin_owner)===1) throw new Error("Không thể thay đổi quyền chủ sở hữu.");
+    const permissions=Array.isArray(req.body.permissions)?[...new Set(req.body.permissions.map(String))]:[];
+    if(permissions.some(x=>!ADMIN_PERMISSION_KEYS.includes(x))) throw new Error("Danh sách quyền không hợp lệ.");
+    if(!permissions.includes("dashboard")) permissions.unshift("dashboard");
+    db.prepare("UPDATE users SET role='admin',admin_owner=0,admin_permissions=? WHERE id=?").run(JSON.stringify(permissions),id);
+    res.json({ok:true});
+  } catch(e){res.status(400).json({error:e.message});}
+});
+app.patch("/api/admin/admins/:id",requireAdminOwner,(req,res)=>{
+  try {
+    const id=Number(req.params.id),target=db.prepare("SELECT id,role,admin_owner FROM users WHERE id=?").get(id);
+    if(!target||target.role!=="admin") throw new Error("Tài khoản Admin không tồn tại.");
+    if(Number(target.admin_owner)===1) throw new Error("Không thể thay đổi quyền chủ sở hữu.");
+    const permissions=Array.isArray(req.body.permissions)?[...new Set(req.body.permissions.map(String))]:[];
+    if(permissions.some(x=>!ADMIN_PERMISSION_KEYS.includes(x))) throw new Error("Danh sách quyền không hợp lệ.");
+    if(!permissions.includes("dashboard")) permissions.unshift("dashboard");
+    db.prepare("UPDATE users SET admin_permissions=? WHERE id=?").run(JSON.stringify(permissions),id);
+    res.json({ok:true});
+  } catch(e){res.status(400).json({error:e.message});}
+});
+app.post("/api/admin/admins/:id/revoke",requireAdminOwner,(req,res)=>{
+  try {
+    const id=Number(req.params.id),target=db.prepare("SELECT id,role,admin_owner FROM users WHERE id=?").get(id);
+    if(!target||target.role!=="admin") throw new Error("Tài khoản Admin không tồn tại.");
+    if(Number(target.admin_owner)===1) throw new Error("Không thể thu hồi quyền chủ sở hữu.");
+    db.prepare("UPDATE users SET role='member',admin_owner=0,admin_permissions='[]' WHERE id=?").run(id);
+    res.json({ok:true});
+  } catch(e){res.status(400).json({error:e.message});}
+});
 app.get("/api/admin/overview",requireAdmin,(req,res)=>{
-  res.json({
-    users:db.prepare("SELECT u.id,u.username,u.email,u.role,u.money_balance,u.points_balance,u.locked,u.frozen,u.created_at,COALESCE((SELECT SUM(l.amount) FROM ledger l WHERE l.user_id=u.id AND l.wallet='points' AND l.kind='admin_adjust'),0) AS total_points_credited,COALESCE((SELECT SUM(v.points_spent) FROM votes v WHERE v.user_id=u.id),0) AS total_points_spent FROM users u ORDER BY u.id DESC").all(),
-    totalPointsCredited:db.prepare("SELECT COALESCE(SUM(amount),0) AS total FROM ledger WHERE wallet='points' AND kind='admin_adjust'").get().total,
-    requests:db.prepare("SELECT r.*,u.username FROM requests r JOIN users u ON u.id=r.user_id WHERE r.kind='withdraw' ORDER BY r.id DESC LIMIT 200").all(),
-    reports:db.prepare("SELECT r.*,u.username FROM reports r LEFT JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 200").all(),
-    invites:db.prepare("SELECT * FROM invites ORDER BY id DESC LIMIT 100").all(),
-    votes:db.prepare("SELECT v.*,u.username FROM votes v JOIN users u ON u.id=v.user_id ORDER BY v.id DESC LIMIT 300").all(),
-    voteConfig:readVoteConfig(),
-    posts:db.prepare("SELECT * FROM posts ORDER BY id DESC LIMIT 100").all(),
-    notices:db.prepare("SELECT * FROM notices ORDER BY id DESC LIMIT 100").all(),
-    cityConfig:(()=>{const get=k=>db.prepare("SELECT value FROM app_settings WHERE key=?").get(k)?.value||"";let featured=[];try{featured=JSON.parse(get("city_featured_members")||"[]")}catch{};return {gatherUrl:get("city_gather_url"),supportUrl:get("city_support_url")||process.env.SUPPORT_CONTACT_URL||"",featuredMembers:featured};})()
-  });
+  const can=key=>hasAdminPermission(req.user,key);
+  const stats={totalMembers:db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='member'").get().n,locked:db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='member' AND (locked=1 OR frozen=1)").get().n,pendingWithdrawals:db.prepare("SELECT COUNT(*) AS n FROM requests WHERE kind='withdraw' AND status='pending'").get().n,totalPointsCredited:db.prepare("SELECT COALESCE(SUM(amount),0) AS total FROM ledger WHERE wallet='points' AND kind='admin_adjust'").get().total};
+  const users=can("members")?db.prepare("SELECT u.id,u.username,u.email,u.role,u.money_balance,u.points_balance,u.locked,u.frozen,u.created_at,COALESCE((SELECT SUM(l.amount) FROM ledger l WHERE l.user_id=u.id AND l.wallet='points' AND l.kind='admin_adjust'),0) AS total_points_credited,COALESCE((SELECT SUM(v.points_spent) FROM votes v WHERE v.user_id=u.id),0) AS total_points_spent FROM users u ORDER BY u.id DESC").all():can("cities")?db.prepare("SELECT id,username,email,role,locked,frozen FROM users WHERE role='member' ORDER BY id DESC").all():[];
+  const get=k=>db.prepare("SELECT value FROM app_settings WHERE key=?").get(k)?.value||"";
+  let featured=[];try{featured=JSON.parse(get("city_featured_members")||"[]")}catch{}
+  res.json({stats,users,requests:can("withdrawals")?db.prepare("SELECT r.*,u.username FROM requests r JOIN users u ON u.id=r.user_id WHERE r.kind='withdraw' ORDER BY r.id DESC LIMIT 200").all():[],reports:can("reports")?db.prepare("SELECT r.*,u.username FROM reports r LEFT JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 200").all():[],invites:can("invites")?db.prepare("SELECT * FROM invites ORDER BY id DESC LIMIT 100").all():[],votes:can("votes")?db.prepare("SELECT v.*,u.username FROM votes v JOIN users u ON u.id=v.user_id ORDER BY v.id DESC LIMIT 300").all():[],voteConfig:can("votes")?readVoteConfig():null,posts:can("content")?db.prepare("SELECT * FROM posts ORDER BY id DESC LIMIT 100").all():[],notices:can("notices")?db.prepare("SELECT * FROM notices ORDER BY id DESC LIMIT 100").all():[],cityConfig:(can("cities")||can("notices"))?{gatherUrl:get("city_gather_url"),supportUrl:get("city_support_url")||process.env.SUPPORT_CONTACT_URL||"",featuredMembers:featured}:null});
+});
+app.get("/api/admin/backup/status",requireAdmin,(req,res)=>{
+  const uploadDir=path.join(DATA_DIR,"uploads");let uploadCount=0,uploadBytes=0;
+  const walk=dir=>{if(!fs.existsSync(dir))return;for(const item of fs.readdirSync(dir,{withFileTypes:true})){const full=path.join(dir,item.name);if(item.isDirectory())walk(full);else{uploadCount++;try{uploadBytes+=fs.statSync(full).size}catch{}}}};walk(uploadDir);
+  const dbPath=path.join(DATA_DIR,"onnightt.sqlite"),sessionPath=path.join(DATA_DIR,"sessions.sqlite");
+  res.json({tokenConfigured:!!process.env.BACKUP_TOKEN,databaseBytes:fs.existsSync(dbPath)?fs.statSync(dbPath).size:0,sessionDatabaseExists:fs.existsSync(sessionPath),uploadCount,uploadBytes,folderId:"16uec8-AKByFpRbUe6HRYOwapus60lgOr"});
 });
 app.post("/api/admin/city-settings",requireAdmin,(req,res)=>{
   const validUrl=v=>{const x=String(v||"").trim();if(!x)return "";try{const u=new URL(x);return ["http:","https:"].includes(u.protocol)?x:""}catch{return ""}};
@@ -564,4 +649,4 @@ app.post("/api/admin/notice/:id/delete",requireAdmin,(req,res)=>{db.prepare("DEL
 
 app.get("/",(req,res)=>res.redirect("/login.html"));
 app.get("*",(req,res)=>res.sendFile(path.join(__dirname,"public","index.html")));
-app.listen(PORT,()=>console.log(`ONNIGHTT chạy tại cổng ${PORT}`));
+app.listen(PORT,()=>console.log(`Bonglaicat chạy tại cổng ${PORT}`));

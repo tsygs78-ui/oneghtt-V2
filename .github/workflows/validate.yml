@@ -1,0 +1,81 @@
+name: Validate Bonglaicat
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - feature/bonglaicat-admin-permissions-backup
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Check JavaScript syntax
+        run: |
+          node --check server.js
+          node --check backup.js
+          node --check public/app.js
+      - name: Smoke test server startup
+        env:
+          SESSION_SECRET: ci-session-secret-that-is-long-enough-123456
+          BANK_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          ADMIN_USERNAME: ciadmin
+          ADMIN_PASSWORD: ci-password
+          DATA_DIR: /tmp/bonglaicat-ci-data
+          BACKUP_TOKEN: ci-backup-token-with-at-least-32-characters
+          PORT: 3188
+        run: |
+          mkdir -p "$DATA_DIR/uploads"
+          printf 'ci-upload-fixture' > "$DATA_DIR/uploads/ci-fixture.txt"
+          node server.js > /tmp/bonglaicat-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            CODE=$(curl -s -o /tmp/bonglaicat-response.json -w "%{http_code}" http://127.0.0.1:3188/api/me || true)
+            if [ "$CODE" = "200" ]; then break; fi
+            sleep 1
+          done
+          if [ "$CODE" != "200" ]; then cat /tmp/bonglaicat-server.log; exit 1; fi
+          curl -fsS -c /tmp/owner.cookies -H 'Content-Type: application/json' -d '{"username":"ciadmin","password":"ci-password"}' http://127.0.0.1:3188/api/login > /tmp/owner-login.json
+          curl -fsS -b /tmp/owner.cookies http://127.0.0.1:3188/api/admin/overview > /tmp/admin-overview.json
+          curl -fsS -b /tmp/owner.cookies http://127.0.0.1:3188/api/admin/admins > /tmp/admin-list.json
+          curl -fsS -b /tmp/owner.cookies http://127.0.0.1:3188/api/admin/backup/status > /tmp/backup-status.json
+          curl -fsS -b /tmp/owner.cookies http://127.0.0.1:3188/api/admin/backup/export -o /tmp/bonglaicat-backup.zip
+          unzip -t /tmp/bonglaicat-backup.zip
+          TOKEN_CODE=$(curl -s -o /tmp/token-error.json -w "%{http_code}" http://127.0.0.1:3188/api/backup/export)
+          test "$TOKEN_CODE" = "401"
+          curl -fsS -H 'Authorization: Bearer ci-backup-token-with-at-least-32-characters' http://127.0.0.1:3188/api/backup/export -o /tmp/token-backup.zip
+          unzip -t /tmp/token-backup.zip
+          unzip -Z1 /tmp/token-backup.zip | grep -qx 'database/onnightt.sqlite'
+          unzip -Z1 /tmp/token-backup.zip | grep -qx 'database/sessions.sqlite'
+          unzip -Z1 /tmp/token-backup.zip | grep -qx 'uploads/ci-fixture.txt'
+          unzip -Z1 /tmp/token-backup.zip | grep -qx 'manifest.json'
+          mkdir -p /tmp/token-backup-check
+          unzip -q /tmp/token-backup.zip -d /tmp/token-backup-check
+          node - <<'NODE'
+          const Database = require("better-sqlite3");
+          const db = new Database("/tmp/token-backup-check/database/onnightt.sqlite", { readonly: true });
+          if (!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='users'").get()) process.exit(1);
+          db.close();
+          NODE
+          node - <<'NODE'
+          const Database = require("better-sqlite3");
+          const bcrypt = require("bcryptjs");
+          const db = new Database(process.env.DATA_DIR + "/onnightt.sqlite");
+          db.prepare("INSERT INTO users(username,email,password_hash,role,admin_permissions,admin_owner) VALUES(?,?,?,'admin',?,0)")
+            .run("subadmin", "", bcrypt.hashSync("sub-password", 10), JSON.stringify(["dashboard"]));
+          db.close();
+          NODE
+          curl -fsS -c /tmp/subadmin.cookies -H 'Content-Type: application/json' -d '{"username":"subadmin","password":"sub-password"}' http://127.0.0.1:3188/api/login > /tmp/subadmin-login.json
+          curl -fsS -b /tmp/subadmin.cookies http://127.0.0.1:3188/api/admin/overview > /tmp/subadmin-overview.json
+          DENIED=$(curl -s -o /tmp/subadmin-denied.json -w "%{http_code}" -b /tmp/subadmin.cookies http://127.0.0.1:3188/api/admin/admins)
+          test "$DENIED" = "403"
+          DENIED=$(curl -s -o /tmp/subadmin-denied.json -w "%{http_code}" -b /tmp/subadmin.cookies -H 'Content-Type: application/json' -d '{"wallet":"points","delta":5,"note":"CI"}' http://127.0.0.1:3188/api/admin/user/1/balance)
+          test "$DENIED" = "403"

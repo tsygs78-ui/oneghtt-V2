@@ -15,9 +15,9 @@ function authorized(req) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-module.exports = function registerBackupRoute(app, { db, dataDir }) {
-  app.get("/api/backup/export", async (req, res) => {
-    if (!authorized(req)) {
+module.exports = function registerBackupRoute(app, { db, dataDir, requireBackupPermission }) {
+  const exportHandler = async (req, res) => {
+    if (req.path !== "/api/admin/backup/export" && !authorized(req)) {
       return res.status(401).json({ error: "Unauthorized" });
     }
 
@@ -102,5 +102,7 @@ module.exports = function registerBackupRoute(app, { db, dataDir }) {
       if (!res.headersSent) res.status(500).json({ error: "Unable to create backup." });
       else res.destroy(err);
     }
-  });
+  };
+  app.get("/api/backup/export", exportHandler);
+  if (requireBackupPermission) app.get("/api/admin/backup/export", requireBackupPermission, exportHandler);
 };
