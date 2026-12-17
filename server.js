@@ -618,21 +618,29 @@ app.post("/api/admin/report/:id",requireAdmin,(req,res)=>{
   db.prepare("UPDATE reports SET status=?,admin_note=? WHERE id=?").run(String(req.body.status||"reviewed"),String(req.body.adminNote||""),Number(req.params.id)); res.json({ok:true});
 });
 app.post("/api/admin/post",requireAdmin,(req,res)=>{
-  const section=String(req.body.section||"").trim(), title=String(req.body.title||"").trim();
-  if(!section||!title) return res.status(400).json({error:"Thiếu chuyên mục hoặc tiêu đề."});
-  const contactUrl=String(req.body.contactUrl||"").trim();
+  const section=String(req.body.section||"").trim(),title=String(req.body.title||"").trim();
+  const body=String(req.body.body||"").trim(),mediaUrl=String(req.body.mediaUrl||"").trim();
+  const mediaType=String(req.body.mediaType||"image"),contactUrl=String(req.body.contactUrl||"").trim();
+  if(!["home","city","cinema"].includes(section))return res.status(400).json({error:"Vui lòng chọn chuyên mục hợp lệ."});
+  if(!["image","video"].includes(mediaType))return res.status(400).json({error:"Loại nội dung không hợp lệ."});
+  if(!title&&!body&&!mediaUrl&&!contactUrl)return res.status(400).json({error:"Hãy thêm ảnh, video, liên kết hoặc nội dung trước khi đăng."});
   const validContact=!contactUrl||(contactUrl.startsWith("/")&&!contactUrl.startsWith("//")&&!contactUrl.includes("\\"))||(()=>{try{return ["http:","https:"].includes(new URL(contactUrl).protocol)}catch{return false}})();
   if(!validContact)return res.status(400).json({error:"Liên kết nội dung phải là URL http/https hoặc đường dẫn nội bộ hợp lệ."});
-  db.prepare("INSERT INTO posts(section,title,body,media_url,media_type,contact_url) VALUES(?,?,?,?,?,?)")
-    .run(section,title,String(req.body.body||""),String(req.body.mediaUrl||""),String(req.body.mediaType||"image"),contactUrl);
-  res.json({ok:true});
+  const finalTitle=title||(mediaType==="video"?"Video mới":mediaUrl?"Ảnh mới":contactUrl?"Liên kết mới":"Nội dung mới");
+  db.prepare("INSERT INTO posts(section,title,body,media_url,media_type,contact_url) VALUES(?,?,?,?,?,?)").run(section,finalTitle,body,mediaUrl,mediaType,contactUrl);
+  res.json({ok:true,title:finalTitle});
 });
 app.post("/api/admin/post/:id/update",requireAdmin,(req,res)=>{
-  const title=String(req.body.title||"").trim(); if(!title) return res.status(400).json({error:"Thiếu tiêu đề."});
-  const contactUrl=String(req.body.contactUrl||"").trim();
+  const section=String(req.body.section||"home").trim(),title=String(req.body.title||"").trim();
+  const body=String(req.body.body||"").trim(),mediaUrl=String(req.body.mediaUrl||"").trim();
+  const mediaType=String(req.body.mediaType||"image"),contactUrl=String(req.body.contactUrl||"").trim();
+  if(!["home","city","cinema"].includes(section))return res.status(400).json({error:"Chuyên mục không hợp lệ."});
+  if(!title&&!body&&!mediaUrl&&!contactUrl)return res.status(400).json({error:"Nội dung không được để trống."});
   const validContact=!contactUrl||(contactUrl.startsWith("/")&&!contactUrl.startsWith("//")&&!contactUrl.includes("\\"))||(()=>{try{return ["http:","https:"].includes(new URL(contactUrl).protocol)}catch{return false}})();
   if(!validContact)return res.status(400).json({error:"Liên kết nội dung phải là URL http/https hoặc đường dẫn nội bộ hợp lệ."});
-  db.prepare("UPDATE posts SET section=?,title=?,body=?,media_url=?,media_type=?,contact_url=? WHERE id=?").run(String(req.body.section||"home"),title,String(req.body.body||""),String(req.body.mediaUrl||""),String(req.body.mediaType||"image"),contactUrl,Number(req.params.id)); res.json({ok:true});
+  const finalTitle=title||(mediaType==="video"?"Video mới":mediaUrl?"Ảnh mới":contactUrl?"Liên kết mới":"Nội dung mới");
+  db.prepare("UPDATE posts SET section=?,title=?,body=?,media_url=?,media_type=?,contact_url=? WHERE id=?").run(section,finalTitle,body,mediaUrl,mediaType,contactUrl,Number(req.params.id));
+  res.json({ok:true,title:finalTitle});
 });
 app.post("/api/admin/upload",requireAdmin,upload.single("file"),(req,res)=>{
   if(!req.file) return res.status(400).json({error:"Chỉ nhận ảnh JPG/PNG/WEBP/GIF hoặc video MP4/WEBM, tối đa 10MB."});
