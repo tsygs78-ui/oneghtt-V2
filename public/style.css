@@ -739,3 +739,12 @@ main[data-page="admin"] button:hover{filter:brightness(1.12)}
 img{height:auto}
 @media(max-width:380px){#cinemaPosts.cinema-image-grid{gap:7px}#cinemaPosts.cinema-image-grid .cinema-card{padding:8px}#cinemaPosts.cinema-image-grid .cinema-media-view{max-height:155px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+/* Bonglaicat Admin access and backup panels */
+.admin-permission-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}
+.admin-permission-option{display:flex;align-items:center;gap:9px;padding:10px 12px;border:1px solid #2a6682;border-radius:10px;background:#081a29;color:#d9f3ff;font-size:12px}
+.admin-permission-option input{width:17px;height:17px;accent-color:#43c8ed;flex:0 0 auto}
+.admin-permission-card{margin:12px 0}
+.admin-permission-card form{margin-top:12px}
+.admin-permission-card .danger{margin-top:10px}
+@media(max-width:520px){.admin-permission-grid{grid-template-columns:minmax(0,1fr)}}
