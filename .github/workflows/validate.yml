@@ -37,11 +37,29 @@ jobs:
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
             CODE=$(curl -s -o /tmp/bonglaicat-response.json -w "%{http_code}" http://127.0.0.1:3188/api/me || true)
-            if [ "$CODE" = "200" ]; then
-              cat /tmp/bonglaicat-response.json
-              exit 0
-            fi
+            if [ "$CODE" = "200" ]; then break; fi
             sleep 1
           done
-          cat /tmp/bonglaicat-server.log
-          exit 1
+          if [ "$CODE" != "200" ]; then cat /tmp/bonglaicat-server.log; exit 1; fi
+          curl -fsS -c /tmp/owner.cookies -H 'Content-Type: application/json' -d '{"username":"ciadmin","password":"ci-password"}' http://127.0.0.1:3188/api/login > /tmp/owner-login.json
+          curl -fsS -b /tmp/owner.cookies http://127.0.0.1:3188/api/admin/overview > /tmp/admin-overview.json
+          curl -fsS -b /tmp/owner.cookies http://127.0.0.1:3188/api/admin/admins > /tmp/admin-list.json
+          curl -fsS -b /tmp/owner.cookies http://127.0.0.1:3188/api/admin/backup/status > /tmp/backup-status.json
+          curl -fsS -b /tmp/owner.cookies http://127.0.0.1:3188/api/admin/backup/export -o /tmp/bonglaicat-backup.zip
+          unzip -t /tmp/bonglaicat-backup.zip
+          TOKEN_CODE=$(curl -s -o /tmp/token-error.json -w "%{http_code}" http://127.0.0.1:3188/api/backup/export)
+          test "$TOKEN_CODE" = "401"
+          node - <<'NODE'
+          const Database = require("better-sqlite3");
+          const bcrypt = require("bcryptjs");
+          const db = new Database(process.env.DATA_DIR + "/onnightt.sqlite");
+          db.prepare("INSERT INTO users(username,email,password_hash,role,admin_permissions,admin_owner) VALUES(?,?,?,'admin',?,0)")
+            .run("subadmin", "", bcrypt.hashSync("sub-password", 10), JSON.stringify(["dashboard"]));
+          db.close();
+          NODE
+          curl -fsS -c /tmp/subadmin.cookies -H 'Content-Type: application/json' -d '{"username":"subadmin","password":"sub-password"}' http://127.0.0.1:3188/api/login > /tmp/subadmin-login.json
+          curl -fsS -b /tmp/subadmin.cookies http://127.0.0.1:3188/api/admin/overview > /tmp/subadmin-overview.json
+          DENIED=$(curl -s -o /tmp/subadmin-denied.json -w "%{http_code}" -b /tmp/subadmin.cookies http://127.0.0.1:3188/api/admin/admins)
+          test "$DENIED" = "403"
+          DENIED=$(curl -s -o /tmp/subadmin-denied.json -w "%{http_code}" -b /tmp/subadmin.cookies -H 'Content-Type: application/json' -d '{"wallet":"points","delta":5,"note":"CI"}' http://127.0.0.1:3188/api/admin/user/1/balance)
+          test "$DENIED" = "403"
