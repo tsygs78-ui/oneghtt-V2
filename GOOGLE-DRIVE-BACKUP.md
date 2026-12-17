@@ -1,4 +1,4 @@
-# Sao lưu ONNIGHTT-V2 lên Google Drive
+# Sao lưu Bonglaicat-V2 lên Google Drive
 
 ## Phạm vi sao lưu
 
@@ -50,19 +50,20 @@ function backupWebsiteToDrive() {
   }
 
   const stamp = Utilities.formatDate(new Date(), "Asia/Ho_Chi_Minh", "yyyy-MM-dd_HH-mm-ss");
-  const blob = response.getBlob().setName("ONNIGHTT_BACKUP_" + stamp + ".zip");
+  const blob = response.getBlob().setName("Bonglaicat_BACKUP_" + stamp + ".zip");
   DriveApp.getFolderById(FOLDER_ID).createFile(blob);
 }
 
 function createDailyBackupTrigger() {
   // Chạy một lần để tạo lịch sao lưu mỗi ngày vào khoảng 02:00.
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === "backupWebsiteToDrive").forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger("backupWebsiteToDrive").timeBased().everyDays(1).atHour(2).create();
 }
 ```
 
 Chạy `backupWebsiteToDrive` thủ công lần đầu và cấp quyền Google khi được hỏi. Mở thư mục Drive để xác nhận ZIP đã xuất hiện và có dung lượng hợp lý. Chỉ sau khi kiểm tra thành công mới chạy `createDailyBackupTrigger` một lần để bật sao lưu tự động mỗi ngày.
 
-## 3. Lưu ý quan trọng
+## 3. Bảng điều khiển Admin\n\nTrong website, mở **Admin → Sao lưu dữ liệu** để xem dung lượng database, số lượng ảnh/video, trạng thái cấu hình `BACKUP_TOKEN` và tải bản ZIP thủ công. Trang này không tự kết nối Google Drive; Apps Script là phần tạo lịch và ghi tệp vào Drive.\n\n## 4. Lưu ý quan trọng
 
 - Endpoint chỉ cho phép truy cập khi có Bearer token hợp lệ; không mở công khai dữ liệu.
 - Nếu token chưa được cấu hình hoặc sai, endpoint trả về HTTP 401.
