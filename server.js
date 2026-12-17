@@ -560,7 +560,9 @@ app.post("/api/admin/user/:id/balance",requireAdmin,(req,res)=>{
       const next=Number(u.points_balance)+deltaPoints; if(next<0) throw new Error("Số dư khả dụng không được âm.");
       db.prepare("UPDATE users SET points_balance=?,money_balance=? WHERE id=?").run(next,next*1000,id);
       logLedger(id,"points","admin_adjust",deltaPoints,next,note+(wallet==="money"?" (quy đổi từ VNĐ)":""));
-    }); tx.immediate(); res.json({ok:true});
+      return {username:u.username,pointsBalance:next,moneyBalance:next*1000,delta:deltaPoints,note};
+    });
+    const result=tx.immediate(); res.json({ok:true,...result});
   }catch(e){res.status(400).json({error:e.message});}
 });
 app.post("/api/admin/user/:id/bank",requireAdmin,(req,res)=>{
