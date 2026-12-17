@@ -30,7 +30,7 @@ Mở dự án Apps Script có quyền ghi vào thư mục Drive đích. Đặt m
 
 Dán mã sau vào Apps Script (thay `FOLDER_ID` bằng ID thư mục Drive của bạn):
 
-\`\`\`javascript
+```javascript
 const FOLDER_ID = "16uec8-AKByFpRbUe6HRYOwapus60lgOr";
 const BACKUP_URL = "https://oneghtt-v2.onrender.com/api/backup/export";
 const BACKUP_PREFIX = "Bonglaicat_BACKUP_";
@@ -72,7 +72,7 @@ function backupWebsiteToDrive() {
 
   Logger.log("Đã sao lưu: " + newFile.getName() + " (" + newFile.getSize() + " bytes)");
 }
-\`\`\`
+```
 
 Chạy `backupWebsiteToDrive` thủ công mỗi khi muốn sao lưu và cấp quyền Google khi được hỏi. Script sẽ tạo ZIP mới trước, sau đó chuyển các ZIP cũ có tiền tố `Bonglaicat_BACKUP_` vào thùng rác; các tệp khác trong thư mục Drive được giữ nguyên. Kiểm tra **Executions** trong Apps Script nếu có lỗi, rồi mở thư mục Drive xác nhận chỉ còn bản ZIP mới nhất, dung lượng lớn hơn 0 và mở được. Không chia sẻ thư mục này công khai vì ZIP chứa dữ liệu thành viên và phiên đăng nhập.
 
