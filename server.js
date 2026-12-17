@@ -177,6 +177,7 @@ app.use(session({
   cookie:{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",maxAge:30*24*60*60*1000}
 }));
 app.use("/api", rateLimit({windowMs:15*60*1000, limit:300, standardHeaders:true, legacyHeaders:false}));
+require("./backup")(app, { db, dataDir: DATA_DIR });
 // Bảo vệ trực tiếp cả trang HTML Admin, không chỉ dựa vào guard phía trình duyệt.
 app.use((req,res,next)=>{
   if(/^\/admin(?:-[a-z0-9-]+)?\.html$/i.test(req.path)){
@@ -316,8 +317,7 @@ app.get("/api/bank",requireAuth,(req,res)=>{
   try {
     if(!req.user.bank_cipher) return res.json({linked:false});
     const [bankName,accountName,accountNumber]=decryptBank(req.user).split(" | ");
-    const maskTail=(value,count)=>{const chars=Array.from(String(value||""));return chars.length>count?chars.slice(0,-count).join("")+"*".repeat(count):"*".repeat(count)};
-    res.json({linked:true,bankName,maskedAccountName:maskTail(accountName,5),maskedAccountNumber:maskTail(accountNumber,5)});
+    res.json({linked:true,bankName,accountName,accountNumber});
   } catch(e){res.status(400).json({error:e.message});}
 });
 app.post("/api/bank",requireAuth,(req,res)=>{
@@ -407,8 +407,8 @@ app.post("/api/report",requireAuth,(req,res)=>{
 
 app.get("/api/admin/overview",requireAdmin,(req,res)=>{
   res.json({
-    users:db.prepare("SELECT u.id,u.username,u.email,u.role,u.money_balance,u.points_balance,u.locked,u.frozen,u.created_at,COALESCE((SELECT SUM(l.amount) FROM ledger l WHERE l.user_id=u.id AND l.wallet='points' AND l.amount>0 AND l.kind='admin_adjust'),0) AS total_points_credited,COALESCE((SELECT SUM(v.points_spent) FROM votes v WHERE v.user_id=u.id),0) AS total_points_spent FROM users u ORDER BY u.id DESC").all(),
-    totalPointsCredited:db.prepare("SELECT COALESCE(SUM(amount),0) AS total FROM ledger WHERE wallet='points' AND amount>0 AND kind='admin_adjust'").get().total,
+    users:db.prepare("SELECT u.id,u.username,u.email,u.role,u.money_balance,u.points_balance,u.locked,u.frozen,u.created_at,COALESCE((SELECT SUM(l.amount) FROM ledger l WHERE l.user_id=u.id AND l.wallet='points' AND l.kind='admin_adjust'),0) AS total_points_credited,COALESCE((SELECT SUM(v.points_spent) FROM votes v WHERE v.user_id=u.id),0) AS total_points_spent FROM users u ORDER BY u.id DESC").all(),
+    totalPointsCredited:db.prepare("SELECT COALESCE(SUM(amount),0) AS total FROM ledger WHERE wallet='points' AND kind='admin_adjust'").get().total,
     requests:db.prepare("SELECT r.*,u.username FROM requests r JOIN users u ON u.id=r.user_id WHERE r.kind='withdraw' ORDER BY r.id DESC LIMIT 200").all(),
     reports:db.prepare("SELECT r.*,u.username FROM reports r LEFT JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 200").all(),
     invites:db.prepare("SELECT * FROM invites ORDER BY id DESC LIMIT 100").all(),
