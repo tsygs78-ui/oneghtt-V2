@@ -544,6 +544,8 @@ app.patch("/api/admin/invite/:id",requireAdmin,(req,res)=>{
   res.json({ok:true,maxUses});
 });
 app.post("/api/admin/user/:id/profile",requireAdmin,(req,res)=>{
+  const target=db.prepare("SELECT role FROM users WHERE id=?").get(Number(req.params.id));
+  if(!target || target.role!=="member") return res.status(403).json({error:"Không được chỉnh sửa tài khoản Admin bằng chức năng quản lý thành viên."});
   const username=String(req.body.username||"").trim(), email=String(req.body.email||"").trim();
   if(!/^[a-zA-Z0-9_]{3,24}$/.test(username)) return res.status(400).json({error:"Tên tài khoản 3–24 ký tự, chỉ gồm chữ, số và _."});
   try { db.prepare("UPDATE users SET username=?,email=? WHERE id=?").run(username,email,Number(req.params.id)); res.json({ok:true}); }
@@ -551,7 +553,8 @@ app.post("/api/admin/user/:id/profile",requireAdmin,(req,res)=>{
 });
 app.post("/api/admin/user/:id/status",requireAdmin,(req,res)=>{
   const id=Number(req.params.id), locked=req.body.locked?1:0, frozen=req.body.frozen?1:0;
-  if(id===req.user.id) return res.status(400).json({error:"Không thể tự khóa tài khoản Admin đang đăng nhập."});
+  const target=db.prepare("SELECT role FROM users WHERE id=?").get(id);
+  if(!target || target.role!=="member") return res.status(403).json({error:"Không được khóa hoặc đóng băng tài khoản Admin bằng chức năng thành viên."});
   db.prepare("UPDATE users SET locked=?,frozen=? WHERE id=?").run(locked,frozen,id); res.json({ok:true});
 });
 app.post("/api/admin/user/:id/balance",requireAdmin,(req,res)=>{
@@ -561,7 +564,7 @@ app.post("/api/admin/user/:id/balance",requireAdmin,(req,res)=>{
     if(wallet==="money"&&delta%1000!==0) throw new Error("Điều chỉnh theo VNĐ phải chia hết cho 1.000.");
     const deltaPoints=wallet==="money"?delta/1000:delta;
     const tx=db.transaction(()=>{
-      const u=db.prepare("SELECT * FROM users WHERE id=?").get(id); if(!u) throw new Error("Không tìm thấy thành viên.");
+      const u=db.prepare("SELECT * FROM users WHERE id=?").get(id); if(!u || u.role!=="member") throw new Error("Chỉ được điều chỉnh điểm cho tài khoản thành viên.");
       const next=Number(u.points_balance)+deltaPoints; if(next<0) throw new Error("Số dư khả dụng không được âm.");
       db.prepare("UPDATE users SET points_balance=?,money_balance=? WHERE id=?").run(next,next*1000,id);
       logLedger(id,"points","admin_adjust",deltaPoints,next,note+(wallet==="money"?" (quy đổi từ VNĐ)":""));
@@ -572,6 +575,8 @@ app.post("/api/admin/user/:id/balance",requireAdmin,(req,res)=>{
 });
 app.post("/api/admin/user/:id/bank",requireAdmin,(req,res)=>{
   try {
+    const target=db.prepare("SELECT role FROM users WHERE id=?").get(Number(req.params.id));
+    if(!target || target.role!=="member") throw new Error("Không được sửa ngân hàng của tài khoản Admin bằng chức năng thành viên.");
     const value=[req.body.bankName,req.body.accountName,req.body.accountNumber].map(x=>String(x||"").trim()).join(" | ");
     if(value.split(" | ").some(x=>!x)) throw new Error("Nhập đủ thông tin ngân hàng.");
     const enc=encryptBank(value);
@@ -580,7 +585,7 @@ app.post("/api/admin/user/:id/bank",requireAdmin,(req,res)=>{
   }catch(e){res.status(400).json({error:e.message});}
 });
 app.get("/api/admin/user/:id/bank",requireAdmin,(req,res)=>{
-  try { const u=db.prepare("SELECT * FROM users WHERE id=?").get(Number(req.params.id)); if(!u) throw new Error("Không tìm thấy.");
+  try { const u=db.prepare("SELECT * FROM users WHERE id=?").get(Number(req.params.id)); if(!u || u.role!=="member") throw new Error("Chỉ được xem ngân hàng của thành viên.");
     const [bankName,accountName,accountNumber]=decryptBank(u).split(" | ");
     res.json({bank:decryptBank(u),details:{linked:!!u.bank_cipher,bankName:bankName||"",accountName:accountName||"",accountNumber:accountNumber||""}}); } catch(e){res.status(400).json({error:e.message});}
 });
