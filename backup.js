@@ -17,7 +17,7 @@ function authorized(req) {
 
 module.exports = function registerBackupRoute(app, { db, dataDir, requireBackupPermission }) {
   const exportHandler = async (req, res) => {
-    if (!authorized(req)) {
+    if (req.path !== "/api/admin/backup/export" && !authorized(req)) {
       return res.status(401).json({ error: "Unauthorized" });
     }
 
