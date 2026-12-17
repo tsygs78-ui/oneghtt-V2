@@ -63,7 +63,11 @@ function createDailyBackupTrigger() {
 
 Chạy `backupWebsiteToDrive` thủ công lần đầu và cấp quyền Google khi được hỏi. Mở thư mục Drive để xác nhận ZIP đã xuất hiện và có dung lượng hợp lý. Chỉ sau khi kiểm tra thành công mới chạy `createDailyBackupTrigger` một lần để bật sao lưu tự động mỗi ngày.
 
-## 3. Bảng điều khiển Admin\n\nTrong website, mở **Admin → Sao lưu dữ liệu** để xem dung lượng database, số lượng ảnh/video, trạng thái cấu hình `BACKUP_TOKEN` và tải bản ZIP thủ công. Trang này không tự kết nối Google Drive; Apps Script là phần tạo lịch và ghi tệp vào Drive.\n\n## 4. Lưu ý quan trọng
+## 3. Bảng điều khiển Admin
+
+Trong website, mở **Admin → Sao lưu dữ liệu** để xem dung lượng database, số lượng ảnh/video, trạng thái cấu hình `BACKUP_TOKEN` và tải bản ZIP thủ công. Trang này không tự kết nối Google Drive; Apps Script là phần tạo lịch và ghi tệp vào Drive.
+
+## 4. Lưu ý quan trọng
 
 - Endpoint chỉ cho phép truy cập khi có Bearer token hợp lệ; không mở công khai dữ liệu.
 - Nếu token chưa được cấu hình hoặc sai, endpoint trả về HTTP 401.
