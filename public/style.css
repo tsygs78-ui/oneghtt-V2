@@ -765,3 +765,117 @@ img{height:auto}
 @media(max-width:650px){.cinema-feed-grid{grid-template-columns:1fr}.cinema-feed-grid .cinema-media-view{height:auto;max-height:280px}}
 
 #cinemaPosts{display:block}
+
+
+
+/* =========================================================
+   ONNIGHTT LUXURY EDITION — visual layer only
+   Preserves existing markup, forms, navigation and behavior.
+   ========================================================= */
+:root{
+  --bg:#080807;--panel:#12110e;--panel2:#1a1813;--line:#51432a;
+  --blue:#c6a96a;--cyan:#d9bd7b;--green:#b9a06a;--text:#f3eee3;
+  --muted:#aaa18f;--red:#d87970;--gold:#d7b875;
+  color-scheme:dark;
+}
+html{background:#080807}
+body{
+  background:
+    radial-gradient(ellipse at 50% -18%,rgba(169,132,67,.19),transparent 42%),
+    radial-gradient(ellipse at 100% 55%,rgba(111,83,39,.08),transparent 38%),
+    linear-gradient(180deg,#0b0a08 0%,#080807 58%,#0c0b09 100%);
+  color:var(--text);letter-spacing:.01em
+}
+a{color:#dfc68e}
+header,.site-header{
+  background:rgba(10,9,7,.92);border-bottom:1px solid rgba(205,174,111,.3);
+  box-shadow:0 10px 35px rgba(0,0,0,.28);backdrop-filter:blur(18px)
+}
+.brand,.brand-name{color:#f5eddd;letter-spacing:.18em;text-transform:uppercase}
+.brand span,.brand i,.brand-crown{color:#d9bd7b;text-shadow:0 0 18px rgba(215,184,117,.28)}
+.tagline,.muted,small,.hint{color:#aaa18f}
+main{max-width:1080px}
+.page-title{color:#f4eddf;letter-spacing:-.025em}
+.eyebrow{color:#d7b875;letter-spacing:.24em}
+.panel,.card,.formbox,.account-section{
+  background:linear-gradient(145deg,rgba(28,25,19,.96),rgba(13,12,10,.98));
+  border:1px solid rgba(191,157,91,.28);border-radius:18px;
+  box-shadow:0 18px 48px rgba(0,0,0,.32),inset 0 1px rgba(255,244,215,.035)
+}
+.hero,.home-hero{
+  border-color:rgba(213,180,112,.45);
+  background:
+    radial-gradient(circle at 82% 15%,rgba(198,160,87,.2),transparent 35%),
+    linear-gradient(118deg,#292216 0%,#17140f 54%,#0e0d0a 100%);
+}
+.hero h1 span,.home-hero h1 span{color:#e0c487;text-shadow:0 0 24px rgba(217,189,123,.22)}
+.btn,button,.btn:not(.secondary):not(.danger){
+  background:linear-gradient(115deg,#b18b4c,#e0c98f 52%,#b18b4c);
+  color:#171208;border:1px solid rgba(245,221,164,.55);
+  border-radius:10px;box-shadow:0 7px 20px rgba(0,0,0,.25);
+  transition:transform .2s ease,filter .2s ease,box-shadow .2s ease
+}
+.btn:hover,button:hover{filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 10px 25px rgba(190,151,77,.18)}
+.btn.secondary,button.secondary{background:#211d15;border:1px solid #76603a;color:#e9dfca}
+.btn.danger,button.danger{background:linear-gradient(120deg,#552d29,#7b3c34);color:#fff0e9;border-color:#986057}
+input,textarea,select{
+  background:#0b0a08;border:1px solid #51432a;color:#f3eee3;border-radius:10px
+}
+input:focus,textarea:focus,select:focus{border-color:#d7b875;box-shadow:0 0 0 3px rgba(215,184,117,.12)}
+label{color:#d7cebc}
+.stat,.item,.city-chip,.admin-link,.invite-result{
+  background:linear-gradient(145deg,#1b1812,#100f0c);
+  border-color:rgba(185,151,88,.28)
+}
+.stat b,.pill,.city-chip span,.admin-link span,.invite-row-main>b{color:#dfc487}
+.pill{border-color:#806a40}
+.choice{background:#17140f;color:#eee4d2;border-color:#594a31}
+.choice.active{box-shadow:0 0 0 2px #d7b875;background:#302719}
+.choice[data-choice="Sexy"]{border-color:#a75b54;color:#e9a49a}
+.choice[data-choice="Lady"]{border-color:#9276a2;color:#d2b6e2}
+.choice[data-choice="Great"]{border-color:#b18b4c;color:#e4c987}
+.choice[data-choice="Cool"]{border-color:#8b887e;color:#ddd8cc}
+.bottom-nav{
+  background:rgba(12,11,9,.96);border-top:1px solid rgba(205,174,111,.32);
+  box-shadow:0 -12px 34px rgba(0,0,0,.3);backdrop-filter:blur(18px)
+}
+.bottom-nav a{color:#918979}
+.bottom-nav a.active{color:#e0c487;text-shadow:0 0 14px rgba(215,184,117,.2)}
+.admin-link:hover{border-color:#d1b276;box-shadow:0 0 20px rgba(190,151,77,.12)}
+.admin-welcome,.account-hero,.auth-brand{
+  border-color:rgba(210,176,107,.42);
+  background:
+    radial-gradient(circle at 85% 10%,rgba(198,160,87,.22),transparent 38%),
+    linear-gradient(145deg,#292216,#15120d 58%,#0d0c09)
+}
+.account-avatar,.admin-crown,.auth-orb{
+  color:#e1c487;background:linear-gradient(145deg,#45351d,#17130c);
+  border:1px solid #9a7942;box-shadow:0 0 24px rgba(215,184,117,.13)
+}
+.account-section{border-color:rgba(185,151,88,.27)}
+.account-section summary>span,.admin-link span{
+  color:#dfc487;background:linear-gradient(145deg,#382c18,#17130d)
+}
+.account-section[open]{border-color:#b99558;box-shadow:0 0 22px rgba(215,184,117,.1)}
+.auth-shell{gap:20px}
+.auth-form{border-color:rgba(204,170,102,.35)}
+.auth-wordmark{color:#f1e6cf;letter-spacing:.2em;text-transform:uppercase}
+.auth-tabs{border-bottom-color:#51432a}
+.auth-tab{color:#a99f8d}
+.auth-tab.active{color:#e2c78d;border-color:#d7b875}
+.auth-divider:before,.auth-divider:after{background:#51432a}
+.support-contact-link{color:#dfc487;border-color:#806a40;background:#17140f}
+.toast{background:#282115;border-color:#a98a50;color:#f8efd9}
+footer{color:#827969}
+@media(hover:hover){
+  .panel,.card,.formbox{transition:border-color .2s ease,box-shadow .2s ease}
+  .panel:hover,.card:hover{border-color:rgba(215,184,117,.4)}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+@media(max-width:650px){
+  main{width:min(94%,1080px)}
+  .hero{padding:28px 20px}
+  .bottom-nav{padding-bottom:calc(9px + env(safe-area-inset-bottom))}
+}
