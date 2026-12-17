@@ -29,9 +29,11 @@ jobs:
           ADMIN_USERNAME: ciadmin
           ADMIN_PASSWORD: ci-password
           DATA_DIR: /tmp/bonglaicat-ci-data
+          BACKUP_TOKEN: ci-backup-token-with-at-least-32-characters
           PORT: 3188
         run: |
-          mkdir -p "$DATA_DIR"
+          mkdir -p "$DATA_DIR/uploads"
+          printf 'ci-upload-fixture' > "$DATA_DIR/uploads/ci-fixture.txt"
           node server.js > /tmp/bonglaicat-server.log 2>&1 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
@@ -49,6 +51,20 @@ jobs:
           unzip -t /tmp/bonglaicat-backup.zip
           TOKEN_CODE=$(curl -s -o /tmp/token-error.json -w "%{http_code}" http://127.0.0.1:3188/api/backup/export)
           test "$TOKEN_CODE" = "401"
+          curl -fsS -H 'Authorization: Bearer ci-backup-token-with-at-least-32-characters' http://127.0.0.1:3188/api/backup/export -o /tmp/token-backup.zip
+          unzip -t /tmp/token-backup.zip
+          unzip -Z1 /tmp/token-backup.zip | grep -qx 'database/onnightt.sqlite'
+          unzip -Z1 /tmp/token-backup.zip | grep -qx 'database/sessions.sqlite'
+          unzip -Z1 /tmp/token-backup.zip | grep -qx 'uploads/ci-fixture.txt'
+          unzip -Z1 /tmp/token-backup.zip | grep -qx 'manifest.json'
+          mkdir -p /tmp/token-backup-check
+          unzip -q /tmp/token-backup.zip -d /tmp/token-backup-check
+          node - <<'NODE'
+          const Database = require("better-sqlite3");
+          const db = new Database("/tmp/token-backup-check/database/onnightt.sqlite", { readonly: true });
+          if (!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='users'").get()) process.exit(1);
+          db.close();
+          NODE
           node - <<'NODE'
           const Database = require("better-sqlite3");
           const bcrypt = require("bcryptjs");
