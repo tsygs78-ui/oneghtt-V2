@@ -23,7 +23,7 @@ Chỉ sau khi nhánh thay đổi được triển khai, endpoint mới hoạt đ
 
 ## 2. Google Apps Script
 
-Mở dự án Apps Script đang có quyền ghi vào thư mục Drive đích. Trong **Project Settings → Script Properties**, thêm:
+Mở dự án Apps Script đang có quyền ghi vào thư mục Drive đích. Trong **Project Settings**, bật hiển thị tệp kê khai `appsscript.json` nếu cần, rồi đặt múi giờ dự án là **Asia/Ho_Chi_Minh** để lịch chạy và tên file thống nhất giờ Việt Nam. Trong **Project Settings → Script Properties**, thêm:
 
 - Property: `BACKUP_TOKEN`
 - Value: token đã cấu hình trong Render.
@@ -61,7 +61,7 @@ function createDailyBackupTrigger() {
 }
 ```
 
-Chạy `backupWebsiteToDrive` thủ công lần đầu và cấp quyền Google khi được hỏi. Mở thư mục Drive để xác nhận ZIP đã xuất hiện và có dung lượng hợp lý. Chỉ sau khi kiểm tra thành công mới chạy `createDailyBackupTrigger` một lần để bật sao lưu tự động mỗi ngày.
+Chạy `backupWebsiteToDrive` thủ công lần đầu và cấp quyền Google khi được hỏi. Kiểm tra **Executions** trong Apps Script nếu có lỗi; sau đó mở đúng thư mục Drive và xác nhận ZIP có dung lượng lớn hơn 0, tên file có giờ Việt Nam và mở được. Không chia sẻ thư mục này công khai vì ZIP chứa dữ liệu thành viên và phiên đăng nhập. Mở thư mục Drive để xác nhận ZIP đã xuất hiện và có dung lượng hợp lý. Chỉ sau khi kiểm tra thành công mới chạy `createDailyBackupTrigger` một lần để bật sao lưu tự động mỗi ngày. Apps Script có thể chạy trong một khoảng thời gian quanh 02:00, không bảo đảm đúng từng phút.
 
 ## 3. Bảng điều khiển Admin
 
