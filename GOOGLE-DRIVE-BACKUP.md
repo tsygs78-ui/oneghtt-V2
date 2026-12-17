@@ -70,6 +70,7 @@ Trong website, mở **Admin → Sao lưu dữ liệu** để xem dung lượng d
 ## 4. Lưu ý quan trọng
 
 - Endpoint chỉ cho phép truy cập khi có Bearer token hợp lệ; không mở công khai dữ liệu.
+- ZIP có chứa cơ sở dữ liệu phiên đăng nhập (`sessions.sqlite`); chỉ lưu trong thư mục Drive riêng tư, không bật chia sẻ công khai và chỉ cấp quyền cho tài khoản tin cậy.
 - Nếu token chưa được cấu hình hoặc sai, endpoint trả về HTTP 401.
 - Sao lưu chỉ chụp dữ liệu mà tiến trình Render hiện tại đang nhìn thấy. Nếu dữ liệu đã mất trước lần sao lưu đầu tiên thì bản sao không thể khôi phục phần đã mất.
 - Ảnh/video lớn có thể vượt giới hạn thời gian hoặc bộ nhớ của Apps Script. Hãy thử sao lưu thủ công trước; nếu ZIP lớn, cần chuyển sang phương án truyền trực tiếp/đồng bộ khác.
