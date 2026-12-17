@@ -169,6 +169,7 @@ function permissionForAdminRequest(req) {
   if (p==="/api/admin/overview") return "dashboard";
   if (p==="/api/admin/vote-config") return "votes";
   if (p==="/api/admin/city-settings") return "cities";
+  if (p==="/api/admin/contact-settings") return "notices";
   if (/^\/api\/admin\/invite(?:\/\d+)?$/.test(p)) return "invites";
   if (/^\/api\/admin\/user\/\d+\/(?:password|profile|status|balance|bank)$/.test(p)) return "members";
   if (/^\/api\/admin\/request\/\d+$/.test(p)) return "withdrawals";
@@ -255,11 +256,12 @@ if(process.env.ADMIN_USERNAME && process.env.ADMIN_PASSWORD) {
     }
   }
 }
-// Tương thích các tài khoản Admin cũ: giữ toàn bộ quyền quản trị hiện có, chỉ chủ sở hữu mới quản lý Admin khác.
+// Tài khoản Admin phụ luôn có đầy đủ quyền vận hành như Admin chính.
+// Chỉ Admin chủ sở hữu được quản lý/phân quyền tài khoản Admin và truy cập nhật ký quản trị.
 const ownerExists=db.prepare("SELECT id FROM users WHERE role='admin' AND admin_owner=1 LIMIT 1").get();
 if(!ownerExists){const firstAdmin=db.prepare("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1").get();if(firstAdmin)db.prepare("UPDATE users SET admin_owner=1,admin_permissions='[\"*\"]' WHERE id=?").run(firstAdmin.id);}
-const legacyPermissions=JSON.stringify(ADMIN_PERMISSION_KEYS);
-db.prepare("UPDATE users SET admin_permissions=? WHERE role='admin' AND admin_owner=0 AND (admin_permissions IS NULL OR admin_permissions='[]')").run(legacyPermissions);
+const fullAdminPermissions=JSON.stringify(ADMIN_PERMISSION_KEYS);
+db.prepare("UPDATE users SET admin_permissions=? WHERE role='admin' AND admin_owner=0").run(fullAdminPermissions);
 
 app.get("/api/me",(req,res)=>res.json({user:safeUser(currentUser(req))}));
 app.post("/api/register",(req,res)=>{
@@ -462,10 +464,8 @@ app.post("/api/admin/admins",requireAdminOwner,(req,res)=>{
     const id=Number(req.body.userId), target=db.prepare("SELECT id,role,admin_owner FROM users WHERE id=?").get(id);
     if(!Number.isSafeInteger(id)||id<1||!target) throw new Error("Không tìm thấy tài khoản.");
     if(Number(target.admin_owner)===1) throw new Error("Không thể thay đổi quyền chủ sở hữu.");
-    const permissions=Array.isArray(req.body.permissions)?[...new Set(req.body.permissions.map(String))]:[];
-    if(permissions.some(x=>!ADMIN_PERMISSION_KEYS.includes(x))) throw new Error("Danh sách quyền không hợp lệ.");
-    if(!permissions.includes("dashboard")) permissions.unshift("dashboard");
-    db.prepare("UPDATE users SET role='admin',admin_owner=0,admin_permissions=? WHERE id=?").run(JSON.stringify(permissions),id);
+    // Admin phụ được cấp toàn bộ quyền vận hành; quyền chủ sở hữu vẫn tách biệt.
+    db.prepare("UPDATE users SET role='admin',admin_owner=0,admin_permissions=? WHERE id=?").run(JSON.stringify(ADMIN_PERMISSION_KEYS),id);
     res.json({ok:true});
   } catch(e){res.status(400).json({error:e.message});}
 });
@@ -474,10 +474,8 @@ app.patch("/api/admin/admins/:id",requireAdminOwner,(req,res)=>{
     const id=Number(req.params.id),target=db.prepare("SELECT id,role,admin_owner FROM users WHERE id=?").get(id);
     if(!target||target.role!=="admin") throw new Error("Tài khoản Admin không tồn tại.");
     if(Number(target.admin_owner)===1) throw new Error("Không thể thay đổi quyền chủ sở hữu.");
-    const permissions=Array.isArray(req.body.permissions)?[...new Set(req.body.permissions.map(String))]:[];
-    if(permissions.some(x=>!ADMIN_PERMISSION_KEYS.includes(x))) throw new Error("Danh sách quyền không hợp lệ.");
-    if(!permissions.includes("dashboard")) permissions.unshift("dashboard");
-    db.prepare("UPDATE users SET admin_permissions=? WHERE id=?").run(JSON.stringify(permissions),id);
+    // Không cho cấu hình hạn chế quyền vận hành của Admin phụ.
+    db.prepare("UPDATE users SET admin_permissions=? WHERE id=?").run(JSON.stringify(ADMIN_PERMISSION_KEYS),id);
     res.json({ok:true});
   } catch(e){res.status(400).json({error:e.message});}
 });
@@ -512,6 +510,13 @@ app.post("/api/admin/city-settings",requireAdmin,(req,res)=>{
   for(const x of featured){if(!db.prepare("SELECT id FROM users WHERE id=?").get(x.userId))return res.status(400).json({error:"Có thành viên được chọn không tồn tại."});if(x.avatarUrl===undefined)return res.status(400).json({error:"Liên kết ảnh đại diện không hợp lệ."});}
   const save=db.prepare("INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value");
   save.run("city_gather_url",gatherUrl);if(Object.prototype.hasOwnProperty.call(req.body,"supportUrl"))save.run("city_support_url",supportUrl);save.run("city_featured_members",JSON.stringify(featured));res.json({ok:true});
+});
+app.post("/api/admin/contact-settings",requireAdmin,(req,res)=>{
+  const raw=String(req.body.supportUrl||"").trim();
+  let supportUrl="";
+  if(raw){try{const u=new URL(raw);if(!["http:","https:"].includes(u.protocol))throw new Error();supportUrl=raw;}catch{return res.status(400).json({error:"Liên kết phải bắt đầu bằng http:// hoặc https://"});}}
+  db.prepare("INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run("city_support_url",supportUrl);
+  res.json({ok:true});
 });
 app.post("/api/admin/invite",requireAdmin,(req,res)=>{
   const requested=String(req.body.code||"").trim().toUpperCase();
