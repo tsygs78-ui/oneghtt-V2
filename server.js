@@ -169,6 +169,7 @@ function permissionForAdminRequest(req) {
   if (p==="/api/admin/overview") return "dashboard";
   if (p==="/api/admin/vote-config") return "votes";
   if (p==="/api/admin/city-settings") return "cities";
+  if (p==="/api/admin/contact-settings") return "notices";
   if (/^\/api\/admin\/invite(?:\/\d+)?$/.test(p)) return "invites";
   if (/^\/api\/admin\/user\/\d+\/(?:password|profile|status|balance|bank)$/.test(p)) return "members";
   if (/^\/api\/admin\/request\/\d+$/.test(p)) return "withdrawals";
@@ -512,6 +513,13 @@ app.post("/api/admin/city-settings",requireAdmin,(req,res)=>{
   for(const x of featured){if(!db.prepare("SELECT id FROM users WHERE id=?").get(x.userId))return res.status(400).json({error:"Có thành viên được chọn không tồn tại."});if(x.avatarUrl===undefined)return res.status(400).json({error:"Liên kết ảnh đại diện không hợp lệ."});}
   const save=db.prepare("INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value");
   save.run("city_gather_url",gatherUrl);if(Object.prototype.hasOwnProperty.call(req.body,"supportUrl"))save.run("city_support_url",supportUrl);save.run("city_featured_members",JSON.stringify(featured));res.json({ok:true});
+});
+app.post("/api/admin/contact-settings",requireAdmin,(req,res)=>{
+  const raw=String(req.body.supportUrl||"").trim();
+  let supportUrl="";
+  if(raw){try{const u=new URL(raw);if(!["http:","https:"].includes(u.protocol))throw new Error();supportUrl=raw;}catch{return res.status(400).json({error:"Liên kết phải bắt đầu bằng http:// hoặc https://"});}}
+  db.prepare("INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run("city_support_url",supportUrl);
+  res.json({ok:true});
 });
 app.post("/api/admin/invite",requireAdmin,(req,res)=>{
   const requested=String(req.body.code||"").trim().toUpperCase();
