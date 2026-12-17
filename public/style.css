@@ -763,3 +763,5 @@ img{height:auto}
 .cinema-feed-grid .cinema-media-view{margin:0 0 12px;height:180px;object-fit:cover}
 .cinema-feed-grid video.cinema-media-view{object-fit:contain;background:#020811}
 @media(max-width:650px){.cinema-feed-grid{grid-template-columns:1fr}.cinema-feed-grid .cinema-media-view{height:auto;max-height:280px}}
+
+#cinemaPosts{display:block}
