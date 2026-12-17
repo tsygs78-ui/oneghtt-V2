@@ -227,7 +227,7 @@ app.use((req,res,next)=>{
     if(!u) return res.redirect(302,"/login.html");
     if(u.role!=="admin" || u.locked || u.frozen) return res.redirect(302,"/home.html");
     const page=req.path.slice(1,-5);
-    const pagePermission={"admin":"dashboard","admin-members":"members","admin-withdrawals":"withdrawals","admin-votes":"votes","admin-content":"content","admin-cinema":"content","admin-cities":"cities","admin-reports":"reports","admin-notices":"notices","admin-invites":"invites","admin-backup":"backup"}[page];
+    const pagePermission={"admin":"dashboard","admin-members":"members","admin-withdrawals":"withdrawals","admin-votes":"votes","admin-content":"content","admin-cinema":"content","admin-cities":"cities","admin-reports":"reports","admin-notices":"notices","admin-invites":"invites","admin-deposits":"members","admin-backup":"backup"}[page];
     if(page==="admin-permissions" && Number(u.admin_owner)!==1) return res.redirect(302,"/admin.html");
     if(pagePermission && !hasAdminPermission(u,pagePermission)) return res.redirect(302,"/admin.html");
   }
@@ -241,6 +241,7 @@ const upload=multer({storage:multer.diskStorage({destination:uploadDir,filename:
 if(process.env.ADMIN_USERNAME && process.env.ADMIN_PASSWORD) {
   const configuredAdmin=db.prepare("SELECT id,role FROM users WHERE username=? COLLATE NOCASE LIMIT 1").get(process.env.ADMIN_USERNAME);
   if(configuredAdmin) {
+    db.prepare("UPDATE users SET admin_owner=0 WHERE admin_owner=1").run();
     db.prepare("UPDATE users SET role='admin',admin_owner=1,admin_permissions='[\"*\"]' WHERE id=?").run(configuredAdmin.id);
   } else {
     const exists=db.prepare("SELECT id FROM users WHERE role='admin' LIMIT 1").get();
